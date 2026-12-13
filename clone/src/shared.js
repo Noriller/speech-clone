@@ -28,7 +28,7 @@ export const DEFAULTS = {
   autoSpeedUpEvery: 0,      // 0 = adaptive word-based; N = +speedStep after every N played sentences
   autoSpeedMax: 5.0,
 
-  highlight: true,          // master highlight switch
+  highlight: true,          // global highlight switch
   highlightWord: true,      // highlight current word
   highlightSentence: true,  // highlight current sentence
   highlightProfile: 0,      // active highlight profile (0|1)
