@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>SpeechClone — Options</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <h1>SpeechClone options</h1>
+
+  <section>
+    <h2>Voice provider</h2>
+    <label>Provider
+      <select id="provider">
+        <option value="browser">Browser speechSynthesis (no setup, offline)</option>
+        <option value="embedded">Embedded WASM voice — Kokoro-82M in your browser (no server; downloads model once)</option>
+        <option value="supertonic">Embedded Supertonic-3 — ONNX, WebGPU + CPU (no server; ~380MB; 44.1kHz; 10 voices; 31 languages; pt + en)</option>
+        <option value="selfhosted">Self-hosted TTS server (your machine / LAN)</option>
+      </select>
+    </label>
+    <h3>Sources</h3>
+    <div id="sourceList"></div>
+    <label>Voice <input id="voice" type="text" placeholder="(provider default; Kokoro af_heart; Supertonic M1..F5; Piper voice for selfhosted)"></label>
+    <label id="supertonicLangWrap">Supertonic language
+      <select id="supertonicLang"></select>
+    </label>
+    <h3>Favorite voices</h3>
+    <p class="muted">Star voices from the list below (or add current). Quick-toggle/cycle commands + <b>☆ ‹ ›</b> in the extension popup. Cycle order = list order.</p>
+    <div id="favorites"></div>
+    <div class="row" style="margin-top:8px">
+      <button id="addFavorite" type="button">+ Add current voice</button>
+      <button id="clearFavorites" type="button">Clear favorites</button>
+    </div>
+    <h3>Voice list</h3>
+    <div class="row" style="margin-top:4px">
+      <button id="refreshVoices" type="button">Reload voices</button>
+      <span id="voiceStatus" class="muted"></span>
+    </div>
+    <div id="voiceList" class="voice-list"></div>
+    <label><input id="showOnlyFavoriteVoices" type="checkbox"> Show only favorite voices in voice lists</label>
+    <label>Model <input id="model" type="text" placeholder="(provider default, e.g. tts-1 / kokoro / piper)"></label>
+    <label>Supertonic model base <input id="supertonicModelBase" type="text" placeholder="(Supertonic-3 model base URL; blank = default)"></label>
+    <label>Supertonic denoise steps <input id="supertonicSteps" type="number" min="1" step="1" value="8"></label>
+
+    <fieldset id="selfhosted">
+      <legend>Self-hosted server</legend>
+      <label>Server URL <input id="serverUrl" type="text" placeholder="http://localhost:5050"></label>
+      <label>Style
+        <select id="selfHostedStyle">
+          <option value="openai">OpenAI-compatible: POST /v1/audio/speech</option>
+          <option value="simple">Simple: POST /tts</option>
+        </select>
+      </label>
+      <label>API key (optional) <input id="apiKey" type="password" placeholder="Bearer token"></label>
+      <p class="muted">Run <code>server/server.py</code> on your PC, or any OpenAI-compatible TTS (Piper, Kokoro, XTTS, ...). CORS must allow this extension. See clone/server/README.md.</p>
+      <button id="testServer" type="button">Test connection</button>
+      <span id="testResult" class="muted"></span>
+    </fieldset>
+  </section>
+
+  <section>
+    <h2>Speed</h2>
+    <label>Default speed <input id="speed" type="number" min="0.25" max="5" step="0.05"></label>
+    <label>Min <input id="minSpeed" type="number" min="0.25" max="5" step="0.05"></label>
+    <label>Max <input id="maxSpeed" type="number" min="0.25" max="5" step="0.05"></label>
+    <label>Step <input id="speedStep" type="number" min="0.01" max="1" step="0.01"></label>
+    <label><input id="autoSpeedUp" type="checkbox"> Auto increase speed as you listen</label>
+    <label>Auto-increase every N sentences <input id="autoSpeedUpEvery" type="number" min="0" max="99" step="1" title="0 = adaptive word-based cadence; N = +step after every N played sentences"></label>
+    <label>Auto speed max <input id="autoSpeedMax" type="number" min="0.25" max="5" step="0.05"></label>
+  </section>
+
+  <section>
+    <h2>Highlighting</h2>
+    <label><input id="highlight" type="checkbox"> Enable highlighting</label>
+    <label><input id="highlightWord" type="checkbox"> Highlight current word</label>
+    <label><input id="highlightSentence" type="checkbox"> Highlight current sentence</label>
+    <label><input id="clickToListen" type="checkbox"> Click words / sentences / blocks to jump + read from there</label>
+    <label><input id="hoverToListen" type="checkbox"> Hover preview + overlay; click hovered word/sentence to jump</label>
+    <label><input id="autoScroll" type="checkbox"> Auto-scroll to current word</label>
+    <label><input id="dyslexicFont" type="checkbox"> Dyslexic-friendly font</label>
+    <h3>Highlight profiles</h3>
+    <p class="muted">Two switchable color profiles. The active one is applied while reading; switch it from the extension popup.</p>
+    <label>Active profile
+      <select id="highlightProfile"><option value="0">A</option><option value="1">B</option></select>
+    </label>
+    <div class="hl-profiles">
+      <div class="hl-profile" data-profile="0">
+        <h4>Profile A</h4>
+        <label>Word color <input id="hlWord0" type="color"></label>
+        <label>Sentence color <input id="hlSentence0" type="color"></label>
+        <div class="hl-preview" id="hlPreview0">The <span class="hl-sentence">quick brown <span class="hl-word">fox</span> jumps over</span> the lazy dog.</div>
+      </div>
+      <div class="hl-profile" data-profile="1">
+        <h4>Profile B</h4>
+        <label>Word color <input id="hlWord1" type="color"></label>
+        <label>Sentence color <input id="hlSentence1" type="color"></label>
+        <div class="hl-preview" id="hlPreview1">The <span class="hl-sentence">quick brown <span class="hl-word">fox</span> jumps over</span> the lazy dog.</div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Player</h2>
+    <label>Rewind seconds <input id="rewindSeconds" type="number" min="1" max="120"></label>
+    <label>Forward seconds <input id="forwardSeconds" type="number" min="1" max="120"></label>
+    <label><input id="showSidePlayer" type="checkbox"> Show draggable side player</label>
+    <label><input id="showPlayButtons" type="checkbox"> Show per-block play buttons</label>
+    <label>Stop after N failed sentences in a row <input id="maxConsecutiveFailures" type="number" min="1" step="1" title="Don't silently skip a failed provider through the whole article; stop + show error after N consecutive failures"></label>
+    <label>Preload-ahead X <input id="prefetchCount" type="number" min="1" step="1" title="Prefetch next X parts; actual prefetch = X + ceil(X × speed); at least 1"></label>
+    <label>Prefetch in parallel P <input id="prefetchParallelism" type="number" min="1" step="1" title="Max simultaneous phrases synthesizing; 1 = sequential in order; P = up to P in parallel, still in order"></label>
+    <label>Keep back B <input id="prefetchBack" type="number" min="0" step="1" placeholder="match forward" title="Already-played sentences to keep in buffer. Blank = match forward (X + ceil(X×speed)). 0 = discard past. B = keep B back."></label>
+    <p class="muted"><b>Buffer discarding</b> (see <code>trimSynthCache</code>): entries accumulate per sentence + are pruned as reading advances; <b>forward in-stock</b> = X + ceil(X×speed); <b>back retained</b> B = blank→match forward, <b>0</b>→discard past, <b>N</b>→keep N. Always discarded: <code>stop-reading</code>, <code>synthCache.clear</code>, <b>voice/provider change</b>, <b>starting a new reading</b>; cached <i>failed</i> sentences are <code>null</code> results; per-sentence prefetch in-flight + ready both count; <i>in-flight already-sent</i> requests can't be cancelled server-side. Favorites + panel position + other settings are <i>not</i> buffer.</p>
+    <p class="muted">Parts kept in stock = <b>X + ceil(X × speed)</b>, X ≥ 1. Requested in order. <b>P</b> = max phrases synthesizing at once: <b>1</b> = one at a time; <b>P&gt;1</b> = up to P in parallel. Smoother when synthesis keeps up; speeds things only if your voice/provider can render concurrently (multi-core PC, server, WebGPU); FIFO single-thread voices (e.g. Kokoro on Pi) serialize anyway. Nothing helps if synthesis is slower than real-time playback.</p>
+    <label>Embedded accelerator
+      <select id="embeddedBackend">
+        <option value="auto">Auto — WebGPU if available, CPU (WASM) fallback</option>
+        <option value="webgpu">WebGPU preferred, CPU (WASM) fallback</option>
+        <option value="wasm">CPU (WASM) only</option>
+      </select>
+    </label>
+    <p class="muted"><b>WebGPU</b> uses your GPU if Chromium can create an adapter; on failure it <b>falls back to CPU (WASM)</b>. Kokoro uses <b>fp32</b> on WebGPU, <b>q8</b> on CPU. CPU threads below don't accelerate WebGPU. Requires re-creating reading/session; needs <code>navigator.gpu</code>.</p>
+    <label>Embedded voice threads (CPU) <input id="embeddedThreads" type="number" min="0" max="64" step="1" title="WASM threads for embedded Kokoro + Supertonic; 0 = use runtime default"></label>
+    <p class="muted">Embedded WASM only. <b>0 = use all CPU cores</b>; <b>N</b> caps threads. Changing re-creates the voice session. Needs <b>cross-origin isolation</b> (enabled in this extension); Chrome/ORT <b>fall back to 1 thread</b> if unavailable. Controls WASM parallelism, not per-sentence speed.</p>
+  </section>
+
+  <section>
+    <h2>Sites</h2>
+    <label><input id="enabled" type="checkbox"> Enabled globally</label>
+    <label><input id="siteDefault" type="checkbox"> Enabled on new sites by default</label>
+    <h3>Per-site overrides</h3>
+    <div id="siteRules"></div>
+    <p class="muted">Use the popup or the “Toggle on this site” shortcut (Alt+Shift+T) to add per-site rules.</p>
+  </section>
+
+  <section>
+    <h2>Shortcuts</h2>
+    <p>Defaults (rebind at <code>chrome://extensions/shortcuts</code>):</p>
+    <ul>
+      <li><b>Start reading</b> — Alt+Shift+S <span class="muted">(page)</span></li>
+      <li><b>Stop reading</b> — Alt+Shift+X</li>
+      <li><b>Start reading selection</b> — Alt+Shift+A</li>
+      <li><b>Toggle reading</b> — assign a key at chrome://extensions/shortcuts</li>
+      <li><b>Toggle on this site</b> — Alt+Shift+T</li>
+      <li>Play/Pause, rewind, forward, prev/next sentence, speed up/down — assign keys at chrome://extensions/shortcuts</li>
+    </ul>
+  </section>
+
+  <section id="debugSection">
+    <h2>Debug</h2>
+    <label><input id="debugEnabled" type="checkbox"> Enable debug</label>
+    <div id="debugContents" hidden style="margin-top:10px">
+      <p class="muted">Live diagnostic snapshot + per-sentence <b>buffering / complete</b> pipeline for the reading tab. No API keys, passwords, or model secrets. Open a normal web page, reload extension + page if no content script. Content-script console equivalent: <code>window.SpeechClone.debug()</code>.</p>
+      <label><input id="debugOnPlayer" type="checkbox"> Also show rendering + queue on draggable player</label>
+      <div class="row" style="margin:8px 0; gap:8px; flex-wrap:wrap">
+        <button id="refreshDebug" type="button">Refresh</button>
+        <button id="copyDebug" type="button">Copy diagnostic report</button>
+        <button id="clearDebug" type="button">Clear events</button>
+        <label style="display:inline-flex"><input id="debugAuto" type="checkbox" checked> Auto-refresh</label>
+        <span id="debugStatus" class="muted"></span>
+      </div>
+
+      <div id="debugSummary" class="muted" style="margin:8px 0"></div>
+      <div id="debugPipelineLegend" class="muted" style="margin:6px 0">
+        <span class="pipe-key playing">▶</span> playing
+        <span class="pipe-key current-paused">⏸</span> paused
+        <span class="pipe-key ready">✓</span> ready
+        <span class="pipe-key played">✔</span> complete
+        <span class="pipe-key rendering">⟳</span> rendering/buffering
+        <span class="pipe-key queued">Q</span> queued to render
+        <span class="pipe-key pending">·</span> pending
+        <span class="pipe-key failed">✕</span> failed
+        <span class="pipe-key pruned">⌫</span> discarded/cleared
+        <span class="pipe-key current-paused">?</span> other
+      </div>
+      <div id="debugPipeline" class="pipeline" aria-label="Per-sentence buffering pipeline"></div>
+      <h3>Next phrases</h3>
+      <div id="debugNext" class="muted" style="margin:6px 0"></div>
+      <h3>Recent events</h3>
+      <div id="debugEvents" class="muted" style="max-height:150px;overflow:auto;margin:6px 0"></div>
+      <details>
+        <summary>Raw diagnostic JSON</summary>
+        <pre id="debugOutput" class="debug-output">{}</pre>
+      </details>
+      <button id="copyDebugRaw" type="button" style="margin-top:8px">Copy raw JSON</button>
+    </div>
+  </section>
+
+  <script type="module" src="options.js"></script>
+</body>
+</html>

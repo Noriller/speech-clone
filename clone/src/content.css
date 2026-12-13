@@ -1,0 +1,80 @@
+/* content.css — injected styles for SpeechClone. Kept minimal + namespaced (sc-). */
+
+.sc-word {
+  /* inline spans; don't disturb layout */
+  border-radius: 2px;
+  transition: background-color 60ms linear, color 60ms linear;
+}
+
+.sc-word.sc-active-word {
+  background-color: var(--sc-word-color, #ffe066) !important;
+  color: var(--sc-word-ink, #111) !important;
+  box-shadow: 0 0 0 1px var(--sc-word-color, #ffe066);
+}
+
+.sc-word.sc-in-sentence {
+  background-color: var(--sc-sentence-color, rgba(255, 224, 102, .28)) !important;
+}
+
+.sc-word.sc-active-word.sc-in-sentence {
+  background-color: var(--sc-word-color, #ffe066) !important;
+  color: var(--sc-word-ink, #111) !important;
+}
+
+/* hover-to-listen overlay (click jumps to hovered word/sentence) */
+.sc-word.sc-in-hover {
+  background-color: var(--sc-hover-color, rgba(99, 179, 237, .22)) !important;
+}
+.sc-word.sc-hover-word {
+  background-color: var(--sc-hover-color, rgba(99, 179, 237, .22)) !important;
+  box-shadow: 0 0 0 1px rgba(99,179,237,.55);
+  cursor: pointer;
+}
+.sc-word.sc-active-word.sc-in-hover,
+.sc-word.sc-active-word.sc-hover-word {
+  background-color: var(--sc-word-color, #ffe066) !important;
+  color: var(--sc-word-ink, #111) !important;
+}
+.sc-word { cursor: pointer; }
+
+.sc-sentence-hl {
+  background-color: var(--sc-sentence-color, rgba(255, 224, 102, .28));
+}
+
+/* dyslexic font */
+.sc-dyslexic,
+.sc-dyslexic .sc-word {
+  font-family: "Open-Dyslexic", "Comic Sans MS", sans-serif !important;
+  letter-spacing: .03em;
+  word-spacing: .16em;
+  line-height: 1.6 !important;
+}
+
+/* per-block play buttons */
+.sc-play-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin-right: 6px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: #2f6fed;
+  color: #fff;
+  font-size: 9px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: .35;
+  vertical-align: middle;
+  user-select: none;
+}
+.sc-play-btn:hover { opacity: 1; }
+.sc-play-btn.sc-playing { opacity: 1; background: #e03131; }
+
+/* keep print clean */
+@media print {
+  .sc-player, .sc-play-btn { display: none !important; }
+  .sc-word.sc-active-word, .sc-word.sc-in-sentence { background: none !important; }
+}

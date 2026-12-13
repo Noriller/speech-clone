@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>SpeechClone</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <strong>SpeechClone</strong>
+    <span id="site-host" class="muted"></span>
+  </header>
+
+  <label class="toggle">
+    <input type="checkbox" id="site-enabled" checked>
+    Enable on this site
+  </label>
+  <label class="toggle">
+    <input type="checkbox" id="global-enabled" checked>
+    Enable globally
+  </label>
+
+  <div class="btns">
+    <button id="start" class="primary">▶ Read page</button>
+    <button id="read-selection">Read selection</button>
+    <button id="stop">■ Stop</button>
+  </div>
+
+  <section class="block">
+    <div class="block-title">Voice</div>
+    <div class="row">
+      <select id="provider" title="Voice provider">
+        <option value="browser">Browser</option>
+        <option value="embedded">Kokoro</option>
+        <option value="supertonic">Supertonic</option>
+        <option value="selfhosted">Server</option>
+      </select>
+      <button id="provider-star" class="icon" title="Favorite this source">☆</button>
+    </div>
+    <div class="row">
+      <select id="voice" title="Voice"></select>
+      <button id="star" class="icon" title="Favorite current voice">☆</button>
+    </div>
+    <div class="row voice-actions">
+      <button id="fav-prev" class="icon" title="Previous favorite voice">‹</button>
+      <button id="fav-next" class="icon" title="Next favorite voice">›</button>
+      <button id="refresh-voices" class="icon" title="Reload voices">⟳</button>
+      <label class="toggle small"><input type="checkbox" id="favorites-only"> Only favorites</label>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="block-title">Highlight profile</div>
+    <div id="profiles" class="profiles"></div>
+  </section>
+
+  <section class="block">
+    <div class="row">
+      <label class="toggle small"><input type="checkbox" id="auto-speed"> Auto speed</label>
+      <label class="small">every <input id="auto-every" type="number" min="0" max="99" step="1" class="num"> sentences</label>
+    </div>
+    <div class="row">
+      <label for="speed">Speed</label>
+      <input id="speed" type="range" min="0.25" max="5" step="0.05" value="1">
+      <span id="speed-val">1.00x</span>
+    </div>
+  </section>
+
+  <div class="status" id="status">idle</div>
+
+  <footer>
+    <button id="options">Options</button>
+    <span class="muted" id="shortcuts-hint">Rebind keys at chrome://extensions/shortcuts</span>
+  </footer>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

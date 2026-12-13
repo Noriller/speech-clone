@@ -1,0 +1,127 @@
+{
+  "manifest_version": 3,
+  "name": "SpeechClone \u2014 Text to Speech",
+  "version": "0.1.0",
+  "description": "Read any page aloud with word-by-word highlighting, draggable player, per-site toggles, 0.25x\u20135x speed, auto speed-up, rewind/forward \u2014 with browser voices OR your own self-hosted TTS server.",
+  "minimum_chrome_version": "109",
+  "author": "SpeechClone",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "permissions": [
+    "activeTab",
+    "contextMenus",
+    "offscreen",
+    "scripting",
+    "storage",
+    "tabs"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "src/background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "src/content.js"
+      ],
+      "css": [
+        "src/content.css"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "commands": {
+    "start-reading": {
+      "suggested_key": {
+        "default": "Alt+Shift+S"
+      },
+      "description": "Start reading page"
+    },
+    "stop-reading": {
+      "suggested_key": {
+        "default": "Alt+Shift+X"
+      },
+      "description": "Stop reading"
+    },
+    "start-reading-selection": {
+      "suggested_key": {
+        "default": "Alt+Shift+A"
+      },
+      "description": "Start reading selected text"
+    },
+    "toggle-reading": {
+      "description": "Toggle start/stop reading (assign a key at chrome://extensions/shortcuts)"
+    },
+    "toggle-site": {
+      "suggested_key": {
+        "default": "Alt+Shift+T"
+      },
+      "description": "Enable/disable SpeechClone on this site"
+    },
+    "toggle-play": {
+      "description": "Play/Pause"
+    },
+    "rewind": {
+      "description": "Rewind N seconds"
+    },
+    "forward": {
+      "description": "Forward N seconds"
+    },
+    "prev-sentence": {
+      "description": "Previous sentence"
+    },
+    "next-sentence": {
+      "description": "Next sentence"
+    },
+    "speed-up": {
+      "description": "Increase speed 0.05x"
+    },
+    "speed-down": {
+      "description": "Decrease speed 0.05x"
+    },
+    "toggle-favorite-voice": {
+      "description": "Favorite / unfavorite current voice"
+    },
+    "next-favorite-voice": {
+      "description": "Cycle to next favorite voice"
+    },
+    "prev-favorite-voice": {
+      "description": "Cycle to previous favorite voice"
+    }
+  },
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_title": "SpeechClone"
+  },
+  "options_page": "options/options.html",
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "src/*"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';"
+  },
+  "cross_origin_embedder_policy": {
+    "value": "credentialless"
+  },
+  "cross_origin_opener_policy": {
+    "value": "same-origin"
+  }
+}

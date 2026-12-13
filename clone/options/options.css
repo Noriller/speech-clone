@@ -1,0 +1,52 @@
+* { box-sizing: border-box; }
+[hidden] { display:none !important; }
+body { max-width: 760px; margin: 24px auto; padding: 0 16px; font: 14px system-ui, sans-serif; color: #1a1a1a; }
+h1 { font-size: 22px; }
+h2 { font-size: 16px; margin-top: 0; border-bottom: 1px solid #eee; padding-bottom: 6px; }
+h3 { font-size: 14px; }
+section { margin: 22px 0; padding: 14px 16px; border: 1px solid #e5e5e5; border-radius: 10px; }
+label { display: block; margin: 8px 0; }
+label input[type=text], label input[type=number], label input[type=password], select { margin-left: 6px; padding: 4px 6px; }
+label input[type=number] { width: 90px; }
+fieldset { margin-top: 10px; border: 1px solid #e5e5e5; border-radius: 8px; }
+fieldset label input[type=text], fieldset label input[type=password] { width: 260px; }
+.muted { color: #888; font-size: 12px; }
+code { background: #f3f3f3; padding: 1px 4px; border-radius: 4px; }
+button { padding: 6px 12px; border: 1px solid #ccc; border-radius: 6px; background: #f6f6f6; cursor: pointer; }
+.site-rule { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; border-bottom: 1px solid #f0f0f0; }
+.row { display:flex; align-items:center; }
+
+/* Options > Debug per-sentence pipeline */
+.pipeline { display:grid; grid-template-columns:repeat(auto-fill,minmax(25px,1fr)); gap:3px; max-height:320px; overflow:auto; padding:8px; border:1px solid #e5e5e5; border-radius:8px; background:#fafafa; }
+.pipe, .pipe-key { display:inline-flex; align-items:center; justify-content:center; min-width:25px; min-height:25px; border:1px solid #ddd; border-radius:5px; background:#fff; color:#555; padding:0; font:12px system-ui,sans-serif; }
+button.pipe { cursor:help; }
+.pipe.pending, .pipe-key.pending { color:#aaa; background:#fff; }
+.pipe.queued, .pipe-key.queued { background:#fff7ed; color:#a15c00; border-color:#f3b562; }
+.pipe.rendering, .pipe-key.rendering { background:#e7f0ff; color:#1f5fbf; border-color:#9bbcf1; }
+.pipe.ready, .pipe-key.ready { background:#eef9ee; color:#237a32; border-color:#a6d8ad; }
+.pipe.playing, .pipe-key.playing { background:#2f6fed; color:#fff; border-color:#2f6fed; }
+.pipe.current-paused, .pipe-key.current-paused { background:#fff3cd; color:#8a5a00; border-color:#f0cf72; }
+.pipe.played, .pipe-key.played { background:#f0fdf4; color:#237a32; border-color:#bbf7d0; }
+.pipe.failed, .pipe-key.failed { background:#fef2f2; color:#b91c1c; border-color:#fecaca; }
+.pipe.pruned, .pipe-key.pruned { background:#f3f4f6; color:#6b7280; border-color:#e5e7eb; opacity:.65; }
+.debug-output { max-height:420px; overflow:auto; background:#0f172a; color:#dbeafe; padding:10px; border-radius:8px; font:11px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; white-space:pre-wrap; }
+
+/* Options > voice list */
+.voice-list { margin: 8px 0; max-height: 240px; overflow: auto; border: 1px solid #eee; border-radius: 8px; padding: 4px 8px; }
+.voice-row { display: flex; align-items: center; gap: 8px; padding: 3px 0; border-bottom: 1px solid #f4f4f4; }
+.voice-row:last-child { border-bottom: none; }
+.voice-row button { padding: 2px 7px; }
+.voice-row .voice-name { border: none; background: none; padding: 2px 0; text-align: left; }
+.voice-row .voice-name:hover { text-decoration: underline; }
+
+/* Options > highlight profiles */
+.hl-profiles { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 8px; }
+.hl-profile { flex: 1 1 280px; border: 1px solid #e5e5e5; border-radius: 10px; padding: 10px 12px; }
+.hl-profile h4 { margin: 0 0 6px; font-size: 13px; }
+.hl-preview { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: #fafafa; line-height: 1.7; }
+.hl-preview .hl-sentence { background: var(--p-sentence, rgba(255,224,102,.35)); border-radius: 3px; }
+.hl-preview .hl-word { background: var(--p-word, #ffe066); color: var(--p-word-ink, #111); border-radius: 3px; padding: 0 2px; }
+.voice-group { margin: 8px 0 2px; font-weight: 600; font-size: 12px; color: #555; }
+.fav-actions { display: inline-flex; align-items: center; gap: 6px; }
+input.fav-label { width: 210px; padding: 3px 6px; border: 1px solid #ccc; border-radius: 6px; font: inherit; font-size: 12px; }
+input.fav-label:disabled { background: #f6f6f6; color: #bbb; }
