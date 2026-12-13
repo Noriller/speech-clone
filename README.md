@@ -62,6 +62,35 @@ self-hosted provider sends text only to the server URL you configure.
 - `docs/WASM-EMBEDDED-VOICES.md` — embedded TTS runtime notes.
 - `docs/HANDOFF.md` — current status, verified scenarios and open items.
 
+## Build & packaging
+
+There is no build step: the extension is plain MV3 files in `clone/`. The
+packaging script copies it and can optionally bake the models in:
+
+```bash
+python3 scripts/package.py                       # -> dist/SpeechClone
+python3 scripts/package.py --zip                 # + zip archive
+python3 scripts/package.py --bake-models         # + Kokoro & Supertonic (offline-capable)
+python3 scripts/package.py --bake-models kokoro  # only one provider
+```
+
+GitHub Actions:
+
+- `.github/workflows/ci.yml` — on every push/PR: `node --check` all JS,
+  validate JSON, compile the Python files, package, upload the zip artifact.
+- `.github/workflows/embedded-models.yml` — manual dispatch or `v*` tag:
+  downloads the models during the run, produces the models-baked zip artifact.
+
+The models-baked package is ~80 MB (Kokoro) or ~360 MB (Supertonic); the plain
+extension is ~8 MB.
+
+## License
+
+GPL-3.0-or-later (`LICENSE`). This is required in practice by the bundled
+eSpeak-ng phonemizer (GPL-3.0). Downloaded or baked model data keeps its own
+license: Kokoro-82M is Apache-2.0, Supertonic-3 is OpenRAIL-M (use
+restrictions apply).
+
 ## Third-party components and licenses
 
 - `vendor/kokoro.bundle.js` bundles kokoro-js / transformers.js (Apache-2.0)

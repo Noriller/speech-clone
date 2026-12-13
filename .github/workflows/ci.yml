@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  validate-and-package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Syntax check JavaScript
+        run: |
+          set -e
+          git ls-files -z '*.js' '*.mjs' | while IFS= read -r -d '' f; do
+            echo "checking $f"
+            node --check "$f"
+          done
+
+      - name: Validate JSON
+        run: |
+          set -e
+          git ls-files -z '*.json' | while IFS= read -r -d '' f; do
+            python3 -m json.tool "$f" > /dev/null
+          done
+
+      - name: Compile Python
+        run: python3 -m py_compile clone/server/server.py scripts/package.py
+
+      - name: Package extension
+        run: python3 scripts/package.py --zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SpeechClone
+          path: dist/*.zip
+          if-no-files-found: error

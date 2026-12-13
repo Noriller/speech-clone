@@ -1,0 +1,45 @@
+name: Package with embedded models
+
+# Builds an offline-capable extension with the TTS models baked in.
+# Manual runs default to both providers; tags build both as release artifacts.
+# Model licenses still apply (Kokoro Apache-2.0, Supertonic OpenRAIL-M).
+
+on:
+  workflow_dispatch:
+    inputs:
+      models:
+        description: "Comma list to bake: kokoro,supertonic"
+        default: "kokoro,supertonic"
+        required: false
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  package-models:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve model list
+        id: models
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "list=${{ inputs.models }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "list=kokoro,supertonic" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Package with baked models
+        run: |
+          python3 scripts/package.py \
+            --bake-models "${{ steps.models.outputs.list }}" \
+            --zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SpeechClone-models
+          path: dist/*.zip
+          if-no-files-found: error
+          retention-days: 30

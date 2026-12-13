@@ -5,3 +5,6 @@ node_modules/
 
 # Local-only reference material (never committed)
 /local-reference/
+
+# Build output
+dist/
