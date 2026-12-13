@@ -78,11 +78,22 @@ GitHub Actions:
 
 - `.github/workflows/ci.yml` — on every push/PR: `node --check` all JS,
   validate JSON, compile the Python files, package, upload the zip artifact.
-- `.github/workflows/embedded-models.yml` — manual dispatch or `v*` tag:
+- `.github/workflows/embedded-models.yml` — manual dispatch:
   downloads the models during the run, produces the models-baked zip artifact.
+- `.github/workflows/release.yml` — on a `v*` tag: builds both packages and
+  publishes them as GitHub Release assets (`SpeechClone-<version>.zip` and
+  `SpeechClone-<version>-models.zip`). If the `CRX_KEY` secret is set, it also
+  attaches a signed `.crx`.
 
-The models-baked package is ~80 MB (Kokoro) or ~360 MB (Supertonic); the plain
-extension is ~8 MB.
+The models-baked package is ~80 MB (Kokoro), ~360 MB (Supertonic) or ~440 MB
+(both); the plain extension is ~8 MB.
+
+For the optional `.crx` asset, pack the extension once locally
+(`chromium --pack-extension=dist/SpeechClone` creates `dist/SpeechClone.pem`
+next to it), store that `.pem` as the `CRX_KEY` repository secret, and every
+release will be signed with the same key (stable extension ID). Note that
+Chrome only installs non-store `.crx` files on managed/developer machines;
+the zip is the normal install path.
 
 ## License
 
