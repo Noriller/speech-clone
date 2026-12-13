@@ -1,6 +1,6 @@
 name: Release
 
-# Tag v* -> GitHub Release with downloadable zips (and a .crx if CRX_KEY is set).
+# Tag v* -> GitHub Release with downloadable zips.
 on:
   push:
     tags:
@@ -22,24 +22,9 @@ jobs:
       - name: Package (models baked in)
         run: python3 scripts/package.py --bake-models kokoro,supertonic --zip
 
-      - name: Pack CRX (optional; needs the CRX_KEY secret)
-        env:
-          CRX_KEY: ${{ secrets.CRX_KEY }}
-        run: |
-          if [ -z "$CRX_KEY" ]; then
-            echo "No CRX_KEY secret set - skipping .crx (zip is enough to install unpacked)."
-            exit 0
-          fi
-          printf '%s' "$CRX_KEY" > "$RUNNER_TEMP/key.pem"
-          google-chrome --pack-extension="$PWD/dist/SpeechClone" \
-            --pack-extension-key="$RUNNER_TEMP/key.pem" --no-message-box || true
-          ls -la dist/*.crx 2>/dev/null || echo "crx packing produced no output"
-
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            dist/*.zip
-            dist/*.crx
+          files: dist/*.zip
           generate_release_notes: true
           fail_on_unmatched_files: false
