@@ -16,6 +16,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Check tag matches manifest version
+        run: |
+          V=$(python3 -c "import json;print(json.load(open('clone/manifest.json'))['version'])")
+          if [ "v$V" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match manifest version v$V"
+            exit 1
+          fi
+
       - name: Package (plain)
         run: python3 scripts/package.py --zip
 
