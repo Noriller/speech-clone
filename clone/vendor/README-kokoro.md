@@ -30,7 +30,28 @@ Rebuilding with plain `npx esbuild ...` would LOSE them; re-apply:
 3. **Kokoro-source patch** (on `kokoro.web.patched.js`, the kokoro-js
    `kokoro.web.js` we re-bundle FROM, not on the output): add
    `C as tfEnv` to kokoro's `export{...}` so my bundle can re-export kokoro's
-   bundled `@huggingface/transformers`.`env`. 
+   bundled `@huggingface/transformers`.`env`.
+
+4. **Multilingual eSpeak patch** (applied to the output; re-apply on rebuild):
+   the bundled eSpeak-NG data contains every language's voice files but only
+   `en_dict`, while kokoro-js filters voices to `af = ["en"]` and hardcodes
+   `"a" === voice ? "en-us" : "en"`:
+   - after the eSpeak runtime initializes, fetch `vendor/espeak/<lang>_dict`
+     and write it into the eSpeak FS (`FS_createDataFile`); the per-language
+     `_dict` files (pt, es, fr, hi, it, ja, cmn; ~2MB total, GPL-3.0 like
+     eSpeak itself) come from a matching espeak-ng-data version;
+   - espeak voice filter `languages: t3.filter(... af.includes ...)` → `languages: t3`;
+   - `df()` gains `scLangMap = { a:"en-us", b:"en", e:"es", f:"fr", h:"hi",
+     i:"it", j:"ja", p:"pt-br", z:"cmn" }` and `n2 = scLang`;
+   - English text normalization and the English IPA rewrite chain only run when
+     `scLang` starts with `en`; eSpeak `(en)`/`(xx)` switch markers are stripped;
+   - an unknown eSpeak identifier falls back to the base language, then `en`,
+     instead of throwing;
+   - `vf` gets the upstream multilingual voices (`pf_dora`, `ef_dora`,
+     `ff_siwis`, `hf_alpha`, `if_sara`, `jf_alpha`, `zf_xiaobei`, …);
+   - a debug `phonemize(text, voice)` is exposed on `EmbeddedKokoro`.
+   Voice `.bin` files are fetched at runtime from the same HF repo
+   (`voices/<name>.bin`).
 
 CSP my clone sets: `script-src 'self' 'wasm-unsafe-eval'; object-src 'self';`
 plus `cross_origin_embedder_policy=credentialless`, `cross_origin_opener_policy=

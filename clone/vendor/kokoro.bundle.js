@@ -37478,8 +37478,15 @@ var nf = new Promise(((e4) => {
   Ug.calledRun ? e4(new Ug.eSpeakNGWorker()) : Ug.onRuntimeInitialized = () => e4(new Ug.eSpeakNGWorker());
 }));
 var af = ["en"];
-var sf = nf.then(((e4) => {
-  const A2 = e4.list_voices().map((({ name: e5, identifier: A3, languages: t3 }) => ({ name: e5, identifier: A3, languages: t3.filter(((e6) => af.includes(e6.name.split("-")[0]))) }))).filter(((e5) => e5.languages.length > 0)), t2 = /* @__PURE__ */ new Set();
+var sf = nf.then((async (e4) => {
+  for (const scD of ["pt", "es", "fr", "hi", "it", "ja", "cmn"]) {
+    try {
+      const scB = new Uint8Array(await (await fetch(chrome.runtime.getURL("vendor/espeak/" + scD + "_dict"))).arrayBuffer());
+      try { Yu.unlink("/usr/share/espeak-ng-data/" + scD + "_dict"); } catch {}
+      Ug.FS_createDataFile("/usr/share/espeak-ng-data", scD + "_dict", scB, true, true, true);
+    } catch (scE) { console.warn("[SpeechClone] espeak dict " + scD, scE && scE.message || scE); }
+  }
+  const A2 = e4.list_voices().map((({ name: e5, identifier: A3, languages: t3 }) => ({ name: e5, identifier: A3, languages: t3 }))).filter(((e5) => e5.languages.length > 0)), t2 = /* @__PURE__ */ new Set();
   for (const e5 of A2) {
     t2.add(e5.identifier);
     for (const A3 of e5.languages) t2.add(A3.name);
@@ -37517,8 +37524,10 @@ function cf(e4) {
 }
 var gf = new RegExp(`(\\s*[${uf = ';:,.!?\xA1\xBF\u2014\u2026"\xAB\xBB\u201C\u201D(){}[]', uf.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}]+\\s*)+`, "g");
 var uf;
+var scLangMap = { a: "en-us", b: "en", e: "es", f: "fr", h: "hi", i: "it", j: "ja", p: "pt-br", z: "cmn" };
 async function df(e4, A2 = "a", t2 = true) {
-  t2 && (e4 = (function(e5) {
+  const scLang = scLangMap[A2] || "en";
+  t2 && scLang.startsWith("en") && (e4 = (function(e5) {
     return e5.replace(/[‘’]/g, "'").replace(/«/g, "\u201C").replace(/»/g, "\u201D").replace(/[“”]/g, '"').replace(/\(/g, "\xAB").replace(/\)/g, "\xBB").replace(/、/g, ", ").replace(/。/g, ". ").replace(/！/g, "! ").replace(/，/g, ", ").replace(/：/g, ": ").replace(/；/g, "; ").replace(/？/g, "? ").replace(/[^\S \n]/g, " ").replace(/  +/, " ").replace(/(?<=\n) +(?=\n)/g, "").replace(/\bD[Rr]\.(?= [A-Z])/g, "Doctor").replace(/\b(?:Mr\.|MR\.(?= [A-Z]))/g, "Mister").replace(/\b(?:Ms\.|MS\.(?= [A-Z]))/g, "Miss").replace(/\b(?:Mrs\.|MRS\.(?= [A-Z]))/g, "Mrs").replace(/\betc\.(?! [A-Z])/gi, "etc").replace(/\b(y)eah?\b/gi, "$1e'a").replace(/\d*\.\d+|\b\d{4}s?\b|(?<!:)\b(?:[1-9]|1[0-2]):[0-5]\d\b(?!:)/g, of).replace(/(?<=\d),(?=\d)/g, "").replace(/[$£]\d+(?:\.\d+)?(?: hundred| thousand| (?:[bm]|tr)illion)*\b|[$£]\d+\.\d\d?\b/gi, lf).replace(/\d*\.\d+/g, cf).replace(/(?<=\d)-(?=\d)/g, " to ").replace(/(?<=\d)S/g, " S").replace(/(?<=[BCDFGHJ-NP-TV-Z])'?s\b/g, "'S").replace(/(?<=X')S\b/g, "s").replace(/(?:[A-Za-z]\.){2,} [a-z]/g, ((e6) => e6.replace(/\./g, "-"))).replace(/(?<=[A-Z])\.(?=[A-Z])/gi, "-").trim();
   })(e4));
   const r2 = (function(e5, A3) {
@@ -37529,12 +37538,12 @@ async function df(e4, A2 = "a", t2 = true) {
       r3 < n3.index && t3.push({ match: false, text: e5.slice(r3, n3.index) }), A4.length > 0 && t3.push({ match: true, text: A4 }), r3 = n3.index + A4.length;
     }
     return r3 < e5.length && t3.push({ match: false, text: e5.slice(r3) }), t3;
-  })(e4, gf), n2 = "a" === A2 ? "en-us" : "en", a2 = (await Promise.all(r2.map((async ({ match: e5, text: A3 }) => e5 ? A3 : (await (async (e6, A4 = "en-us") => {
+  })(e4, gf), n2 = scLang, a2 = (await Promise.all(r2.map((async ({ match: e5, text: A3 }) => e5 ? A3 : (await (async (e6, A4 = "en-us") => {
     const t3 = await nf, { identifiers: r3 } = await sf;
-    if (!r3.has(A4)) throw new Error(`Invalid language identifier: "${A4}". Should be one of: ${Array.from(r3).toSorted().join(", ")}.`);
+    if (!r3.has(A4)) A4 = A4.split("-")[0]; if (!r3.has(A4)) A4 = "en";
     return t3.set_voice(A4), t3.synthesize_ipa(e6).ipa?.split("\n").filter(((e7) => e7.length > 0)) ?? [];
   })(A3, n2)).join(" "))))).join("");
-  let s2 = a2.replace(/kəkˈoːɹoʊ/g, "k\u02C8o\u028Ak\u0259\u0279o\u028A").replace(/kəkˈɔːɹəʊ/g, "k\u02C8\u0259\u028Ak\u0259\u0279\u0259\u028A").replace(/ʲ/g, "j").replace(/r/g, "\u0279").replace(/x/g, "k").replace(/ɬ/g, "l").replace(/(?<=[a-zɹː])(?=hˈʌndɹɪd)/g, " ").replace(/ z(?=[;:,.!?¡¿—…"«»“” ]|$)/g, "z");
+  let s2 = a2.replace(/\([a-z]{2,3}\)/g, ""); s2 = scLang.startsWith("en") ? s2.replace(/kəkˈoːɹoʊ/g, "k\u02C8o\u028Ak\u0259\u0279o\u028A").replace(/kəkˈɔːɹəʊ/g, "k\u02C8\u0259\u028Ak\u0259\u0279\u0259\u028A").replace(/ʲ/g, "j").replace(/r/g, "\u0279").replace(/x/g, "k").replace(/ɬ/g, "l").replace(/(?<=[a-zɹː])(?=hˈʌndɹɪd)/g, " ").replace(/ z(?=[;:,.!?¡¿—…"«»“” ]|$)/g, "z") : s2;
   return "a" === A2 && (s2 = s2.replace(/(?<=nˈaɪn)ti(?!ː)/g, "di")), s2.trim();
 }
 function ff(e4, A2 = true) {
@@ -37661,7 +37670,7 @@ var kf = class {
   }
 };
 var xf = {};
-var vf = Object.freeze({ af_heart: { name: "Heart", language: "en-us", gender: "Female", traits: "\u2764\uFE0F", targetQuality: "A", overallGrade: "A" }, af_alloy: { name: "Alloy", language: "en-us", gender: "Female", targetQuality: "B", overallGrade: "C" }, af_aoede: { name: "Aoede", language: "en-us", gender: "Female", targetQuality: "B", overallGrade: "C+" }, af_bella: { name: "Bella", language: "en-us", gender: "Female", traits: "\u{1F525}", targetQuality: "A", overallGrade: "A-" }, af_jessica: { name: "Jessica", language: "en-us", gender: "Female", targetQuality: "C", overallGrade: "D" }, af_kore: { name: "Kore", language: "en-us", gender: "Female", targetQuality: "B", overallGrade: "C+" }, af_nicole: { name: "Nicole", language: "en-us", gender: "Female", traits: "\u{1F3A7}", targetQuality: "B", overallGrade: "B-" }, af_nova: { name: "Nova", language: "en-us", gender: "Female", targetQuality: "B", overallGrade: "C" }, af_river: { name: "River", language: "en-us", gender: "Female", targetQuality: "C", overallGrade: "D" }, af_sarah: { name: "Sarah", language: "en-us", gender: "Female", targetQuality: "B", overallGrade: "C+" }, af_sky: { name: "Sky", language: "en-us", gender: "Female", targetQuality: "B", overallGrade: "C-" }, am_adam: { name: "Adam", language: "en-us", gender: "Male", targetQuality: "D", overallGrade: "F+" }, am_echo: { name: "Echo", language: "en-us", gender: "Male", targetQuality: "C", overallGrade: "D" }, am_eric: { name: "Eric", language: "en-us", gender: "Male", targetQuality: "C", overallGrade: "D" }, am_fenrir: { name: "Fenrir", language: "en-us", gender: "Male", targetQuality: "B", overallGrade: "C+" }, am_liam: { name: "Liam", language: "en-us", gender: "Male", targetQuality: "C", overallGrade: "D" }, am_michael: { name: "Michael", language: "en-us", gender: "Male", targetQuality: "B", overallGrade: "C+" }, am_onyx: { name: "Onyx", language: "en-us", gender: "Male", targetQuality: "C", overallGrade: "D" }, am_puck: { name: "Puck", language: "en-us", gender: "Male", targetQuality: "B", overallGrade: "C+" }, am_santa: { name: "Santa", language: "en-us", gender: "Male", targetQuality: "C", overallGrade: "D-" }, bf_emma: { name: "Emma", language: "en-gb", gender: "Female", traits: "\u{1F6BA}", targetQuality: "B", overallGrade: "B-" }, bf_isabella: { name: "Isabella", language: "en-gb", gender: "Female", targetQuality: "B", overallGrade: "C" }, bm_george: { name: "George", language: "en-gb", gender: "Male", targetQuality: "B", overallGrade: "C" }, bm_lewis: { name: "Lewis", language: "en-gb", gender: "Male", targetQuality: "C", overallGrade: "D+" }, bf_alice: { name: "Alice", language: "en-gb", gender: "Female", traits: "\u{1F6BA}", targetQuality: "C", overallGrade: "D" }, bf_lily: { name: "Lily", language: "en-gb", gender: "Female", traits: "\u{1F6BA}", targetQuality: "C", overallGrade: "D" }, bm_daniel: { name: "Daniel", language: "en-gb", gender: "Male", traits: "\u{1F6B9}", targetQuality: "C", overallGrade: "D" }, bm_fable: { name: "Fable", language: "en-gb", gender: "Male", traits: "\u{1F6B9}", targetQuality: "B", overallGrade: "C" } });
+var vf = Object.freeze({ af_heart: { name: "Heart", language: "en-us", gender: "Female", traits: "\u2764\uFE0F", targetQuality: "A", overallGrade: "A" }, af_alloy: { name: "Alloy", language: "en-us", gender: "Female", targetQuality: "B", overallGrade: "C" }, af_aoede: { name: "Aoede", language: "en-us", gender: "Female", targetQuality: "B", overallGrade: "C+" }, af_bella: { name: "Bella", language: "en-us", gender: "Female", traits: "\u{1F525}", targetQuality: "A", overallGrade: "A-" }, af_jessica: { name: "Jessica", language: "en-us", gender: "Female", targetQuality: "C", overallGrade: "D" }, af_kore: { name: "Kore", language: "en-us", gender: "Female", targetQuality: "B", overallGrade: "C+" }, af_nicole: { name: "Nicole", language: "en-us", gender: "Female", traits: "\u{1F3A7}", targetQuality: "B", overallGrade: "B-" }, af_nova: { name: "Nova", language: "en-us", gender: "Female", targetQuality: "B", overallGrade: "C" }, af_river: { name: "River", language: "en-us", gender: "Female", targetQuality: "C", overallGrade: "D" }, af_sarah: { name: "Sarah", language: "en-us", gender: "Female", targetQuality: "B", overallGrade: "C+" }, af_sky: { name: "Sky", language: "en-us", gender: "Female", targetQuality: "B", overallGrade: "C-" }, am_adam: { name: "Adam", language: "en-us", gender: "Male", targetQuality: "D", overallGrade: "F+" }, am_echo: { name: "Echo", language: "en-us", gender: "Male", targetQuality: "C", overallGrade: "D" }, am_eric: { name: "Eric", language: "en-us", gender: "Male", targetQuality: "C", overallGrade: "D" }, am_fenrir: { name: "Fenrir", language: "en-us", gender: "Male", targetQuality: "B", overallGrade: "C+" }, am_liam: { name: "Liam", language: "en-us", gender: "Male", targetQuality: "C", overallGrade: "D" }, am_michael: { name: "Michael", language: "en-us", gender: "Male", targetQuality: "B", overallGrade: "C+" }, am_onyx: { name: "Onyx", language: "en-us", gender: "Male", targetQuality: "C", overallGrade: "D" }, am_puck: { name: "Puck", language: "en-us", gender: "Male", targetQuality: "B", overallGrade: "C+" }, am_santa: { name: "Santa", language: "en-us", gender: "Male", targetQuality: "C", overallGrade: "D-" }, bf_emma: { name: "Emma", language: "en-gb", gender: "Female", traits: "\u{1F6BA}", targetQuality: "B", overallGrade: "B-" }, bf_isabella: { name: "Isabella", language: "en-gb", gender: "Female", targetQuality: "B", overallGrade: "C" }, bm_george: { name: "George", language: "en-gb", gender: "Male", targetQuality: "B", overallGrade: "C" }, bm_lewis: { name: "Lewis", language: "en-gb", gender: "Male", targetQuality: "C", overallGrade: "D+" }, bf_alice: { name: "Alice", language: "en-gb", gender: "Female", traits: "\u{1F6BA}", targetQuality: "C", overallGrade: "D" }, bf_lily: { name: "Lily", language: "en-gb", gender: "Female", traits: "\u{1F6BA}", targetQuality: "C", overallGrade: "D" }, bm_daniel: { name: "Daniel", language: "en-gb", gender: "Male", traits: "\u{1F6B9}", targetQuality: "C", overallGrade: "D" }, bm_fable: { name: "Fable", language: "en-gb", gender: "Male", traits: "\u{1F6B9}", targetQuality: "B", overallGrade: "C" }, pf_dora: { name: "Dora", language: "pt-br", gender: "Female" }, pm_alex: { name: "Alex", language: "pt-br", gender: "Male" }, pm_santa: { name: "Santa", language: "pt-br", gender: "Male" }, ef_dora: { name: "Dora", language: "es", gender: "Female" }, em_alex: { name: "Alex", language: "es", gender: "Male" }, ff_siwis: { name: "Siwis", language: "fr", gender: "Female" }, hf_alpha: { name: "Alpha", language: "hi", gender: "Female" }, hm_omega: { name: "Omega", language: "hi", gender: "Male" }, if_sara: { name: "Sara", language: "it", gender: "Female" }, im_nicola: { name: "Nicola", language: "it", gender: "Male" }, jf_alpha: { name: "Alpha", language: "ja", gender: "Female" }, jm_kumo: { name: "Kumo", language: "ja", gender: "Male" }, zf_xiaobei: { name: "Xiaobei", language: "zh", gender: "Female" }, zm_yunjian: { name: "Yunjian", language: "zh", gender: "Male" } });
 var Bf = /* @__PURE__ */ new Map();
 async function yf(e4) {
   if (Bf.has(e4)) return Bf.get(e4);
@@ -37798,6 +37807,11 @@ var EmbeddedKokoro = {
   voices() {
     return Promise.resolve(Object.keys(vf || {}));
   },
+  // debug: expose the phonemizer (voice name -> eSpeak language via first letter)
+  phonemize(text, voice = "af_heart") {
+    return df(text, String(voice).at(0), true);
+  },
+
   // no session needed; `kokoroVoices` registry
   reset() {
     ttsPromise = null;

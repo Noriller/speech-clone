@@ -90,7 +90,9 @@ def patch(path, old, new):
 
 
 def kokoro_voice_names(bundle_text):
-    names = sorted(set(re.findall(r"([ab][fm]_[a-z0-9]+):\s*\{\s*name:", bundle_text)))
+    # every voice entry is `xx_name: { name: "...", language: "..." }`; the
+    # language field distinguishes them from unrelated `name:` objects.
+    names = sorted(set(re.findall(r"([a-z]{2}_[a-z0-9]+):\s*\{\s*name:\s*\"[^\"]+\",\s*language:", bundle_text)))
     if not names:
         raise SystemExit("could not find Kokoro voice names in kokoro.bundle.js")
     return names
@@ -102,7 +104,11 @@ def bake_kokoro(out, fp32=False):
     voices = kokoro_voice_names(bundle.read_text())
     model_dir = out / "vendor" / "kokoro-model" / KOKORO_REPO
     files = ["config.json", "tokenizer.json", "tokenizer_config.json", "generation_config.json"]
-    files += ["onnx/model.onnx" if fp32 else "onnx/model_quantized.onnx"]
+    # q8 is the CPU/WASM model and must always be present for the CPU fallback;
+    # --kokoro-fp32 bakes the fp32 WebGPU model in addition.
+    files += ["onnx/model_quantized.onnx"]
+    if fp32:
+        files += ["onnx/model.onnx"]
     for f in files:
         download(hf(KOKORO_REPO, f), model_dir / f, optional=f == "generation_config.json")
     for v in voices:
@@ -140,11 +146,12 @@ def bake_kokoro(out, fp32=False):
           'if (t2 && !String(A3).startsWith("chrome-extension:")) try {\n      await t2.put(A3, new Response(n2, { headers: r2.headers }));')
     if not fp32:
         # WebGPU uses the fp32 model, which this package does not contain. Trying
-        # it can hang the GPU process on some drivers, so auto stays on CPU.
+        # it can hang the GPU process on some drivers and would try to download
+        # the model when offline, so every non-WASM preference stays on CPU.
         patch(bundle,
               'async function chooseDevice(pref = "auto") {\n  pref = (pref || "auto").toLowerCase();',
               'async function chooseDevice(pref = "auto") {\n  pref = (pref || "auto").toLowerCase();\n'
-              '  if (pref === "auto") { console.warn("[SpeechClone] Kokoro baked without the fp32 model; using CPU (WASM). Bake with --kokoro-fp32 to enable WebGPU."); return "wasm"; }')
+              '  if (pref !== "wasm") { console.warn("[SpeechClone] Kokoro baked without the fp32 model; using CPU (WASM). Bake with --kokoro-fp32 to enable WebGPU."); pref = "wasm"; }')
 
 
 def bake_supertonic(out):

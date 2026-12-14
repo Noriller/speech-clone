@@ -131,10 +131,18 @@ Remote **model data** can be downloaded at runtime; remote **JS/WASM code**
 cannot. ORT WASM init failures poison ORT; reload extension / recreate offscreen
 after fixing paths. 
 
-**Kokoro embedded** `embedded` verified: 28 English voices (~330MB fp32 on
-WebGPU / ~80MB q8 on CPU), WebGPU + CPU, speed and preload. Kokoro upstream
-also ships pt-BR voices (`pf_dora` etc.), but the bundled phonemizer here is
-English-only.
+**Kokoro embedded** `embedded`: English voices verified (~330MB fp32 on
+WebGPU / ~80MB q8 on CPU), WebGPU + CPU, speed and preload. The bundled
+eSpeak-NG voice data is multilingual but ships only `en_dict`, so I add the
+small per-language eSpeak dictionaries (`vendor/espeak/`, ~2MB) and my patched
+kokoro-js derives the eSpeak language from the voice prefix, exposing the
+upstream multilingual voices: `pf_dora`/`pm_alex`/`pm_santa` (pt-BR),
+`ef_dora`/`em_alex` (es), `ff_siwis` (fr), `hf_alpha`/`hm_omega` (hi),
+`if_sara`/`im_nicola` (it), `jf_alpha`/`jm_kumo` (ja), `zf_xiaobei`/`zm_yunjian`
+(zh) (see `vendor/README-kokoro.md`). Portuguese/Spanish/French/Italian are the
+best-supported after English; hi is usable; ja/zh quality is limited because
+eSpeak G2P (not misaki) feeds the model. pt-BR synthesis verified in headless
+Chromium (audio produced); listen on real hardware for quality.
 
 **Embedded WASM voice (no server at all).** Switch provider to **"Embedded WASM
 voice — Kokoro-82M in your browser"**. **Kokoro-82M** (Apache-2.0, ~82M params,
@@ -157,8 +165,9 @@ session-init **and** inference errors on WebGPU retry on CPU. Kokoro `dtype`
 - Chrome needs permission **`offscreen`**. Highlighting uses my per-word
   estimator (Kokoro doesn't emit word timings) scaled to actual audio length.
 - Voices `af_heart, af_bella, af_sarah, af_sky, af_nicole, am_adam, am_michael,
-  am_onyx, bf_emma, bf_isabella, bm_george, bm_lewis, ...`. Speed applied
-  client-side.
+  am_onyx, bf_emma, bf_isabella, bm_george, bm_lewis, pf_dora, pm_alex,
+  pm_santa, ef_dora, ff_siwis, hf_alpha, if_sara, jf_alpha, zf_xiaobei, ...`.
+  Speed applied client-side.
 - **Multi-threading** (`embeddedThreads`): CPU/WASM `numThreads`; **0 = use all
   cores**, N caps; needs `crossOriginIsolated` (manifest COOP/COEP
   `credentialless` + `same-origin`, verified `true`); ORT + Chrome **fall back
@@ -169,9 +178,10 @@ session-init **and** inference errors on WebGPU retry on CPU. Kokoro `dtype`
   reading + highlighting + favorites + prefetch all work from extension-local
   WASM; **`navigator.gpu=false` here so WebGPU wasn't run; CPU/WASM fallback
   verified; WebGPU needs your PC.** **Speed is hardware-bound**: ~38 s per short
-  sentence on a **Raspberry Pi 400** (`q8`, WASM); ~fast on PC; Kokoro
-  **English-only in kokoro-js** (Kokoro upstream has pt-br + 9 langs; no single
-  Kokoro voice is bilingual pt-BR+EN; see `docs/WASM-EMBEDDED-VOICES.md`).
+  sentence on a **Raspberry Pi 400** (`q8`, WASM); ~fast on PC; kokoro-js is
+  English-only by default but my patches route other voices to their eSpeak
+  language (no single Kokoro voice is bilingual pt-BR+EN; see
+  `docs/WASM-EMBEDDED-VOICES.md`).
   Prefetch-ahead helps only if synthesis ≥ playback. Lighter weak-hardware
   options: **espeak-ng WASM**, **Piper-WASM**. **Rebuild + re-patch**:
   `npx esbuild kokoro-embed-entry.js --bundle --format=esm --conditions=browser

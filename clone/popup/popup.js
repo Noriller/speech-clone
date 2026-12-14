@@ -1,7 +1,7 @@
 import { getSettings, hostKey, normalizeFavoriteProviders } from "../src/shared.js";
 
 const $ = (id) => document.getElementById(id);
-const KOKORO_FALLBACK = ["af_heart","af_bella","af_sarah","af_sky","af_nicole","am_adam","am_michael","am_onyx","bf_emma","bf_isabella","bm_george","bm_lewis"];
+const KOKORO_FALLBACK = ["af_heart","af_bella","af_sarah","af_sky","af_nicole","am_adam","am_michael","am_onyx","bf_emma","bf_isabella","bm_george","bm_lewis","pf_dora","pm_alex","pm_santa","ef_dora","em_alex","ff_siwis","hf_alpha","hm_omega","if_sara","im_nicola","jf_alpha","jm_kumo","zf_xiaobei","zm_yunjian"];
 const SUPERTONIC_FALLBACK = ["M1","M2","M3","M4","M5","F1","F2","F3","F4","F5"];
 
 let settings = null;

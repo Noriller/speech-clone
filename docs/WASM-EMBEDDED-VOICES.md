@@ -5,10 +5,22 @@ document, using ONNX Runtime Web (WASM, with optional WebGPU).
 
 ## Kokoro-82M — provider `embedded`
 
-- 28 English voices (`af_*`, `am_*`, `bf_*`, `bm_*`), 24 kHz.
+- English voices (`af_*`, `am_*`, `bf_*`, `bm_*`) plus multilingual upstream
+  voices: `pf_dora`/`pm_alex`/`pm_santa` (pt-BR), `ef_dora`/`em_alex` (es),
+  `ff_siwis` (fr), `hf_alpha`/`hm_omega` (hi), `if_sara`/`im_nicola` (it),
+  `jf_alpha`/`jm_kumo` (ja), `zf_xiaobei`/`zm_yunjian` (zh); 24 kHz.
 - q8 on CPU/WASM, fp32 on WebGPU; roughly 80 MB / 330 MB of model data.
-- English-only in this bundle: the phonemizer ships English eSpeak data, so
-  upstream pt-BR voices (`pf_dora`, …) cannot be phonemized here.
+- The vendored eSpeak-NG voice data is multilingual, but it only ships
+  `en_dict`; the per-language dictionaries live in `vendor/espeak/`
+  (`pt, es, fr, hi, it, ja, cmn`, ~2MB) and are written into the eSpeak
+  filesystem at startup. kokoro-js is patched to derive the eSpeak language
+  from the voice prefix (`p` → `pt-br`, `e` → `es`, `f` → `fr`, `h` → `hi`,
+  `i` → `it`, `j` → `ja`, `z` → `cmn`) instead of forcing English, strip
+  eSpeak's `(en)`/`(xx)` language-switch markers, and skip English-only text
+  normalization / IPA rewrites for other languages. The Kokoro tokenizer is
+  phoneme-based, so symbols outside its vocabulary are dropped: expect good
+  pt/es/fr/it, usable hi, and degraded ja/zh (tones and some fricatives are
+  lost).
 - Model and voice embeddings are fetched once from Hugging Face and cached by
   transformers.js.
 
