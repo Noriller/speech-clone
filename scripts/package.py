@@ -134,6 +134,17 @@ def bake_kokoro(out, fp32=False):
     patch(bundle,
           'const A3 = `https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/voices/${e5}.bin`;',
           'const A3 = chrome.runtime.getURL(`vendor/kokoro-model/onnx-community/Kokoro-82M-v1.0-ONNX/voices/${e5}.bin`);')
+    # local files cannot be written to CacheStorage; skip that warning path
+    patch(bundle,
+          'if (t2) try {\n      await t2.put(A3, new Response(n2, { headers: r2.headers }));',
+          'if (t2 && !String(A3).startsWith("chrome-extension:")) try {\n      await t2.put(A3, new Response(n2, { headers: r2.headers }));')
+    if not fp32:
+        # WebGPU uses the fp32 model, which this package does not contain. Trying
+        # it can hang the GPU process on some drivers, so auto stays on CPU.
+        patch(bundle,
+              'async function chooseDevice(pref = "auto") {\n  pref = (pref || "auto").toLowerCase();',
+              'async function chooseDevice(pref = "auto") {\n  pref = (pref || "auto").toLowerCase();\n'
+              '  if (pref === "auto") { console.warn("[SpeechClone] Kokoro baked without the fp32 model; using CPU (WASM). Bake with --kokoro-fp32 to enable WebGPU."); return "wasm"; }')
 
 
 def bake_supertonic(out):

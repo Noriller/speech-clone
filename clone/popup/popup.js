@@ -18,6 +18,9 @@ function favs() { return Array.isArray(settings?.favoriteVoices) ? settings.favo
 function favProviders() { return normalizeFavoriteProviders(settings?.favoriteProviders); }
 const PROVIDER_LABELS = { browser: "Browser", embedded: "Kokoro", supertonic: "Supertonic", selfhosted: "Server" };
 function providerLabel(p) { return PROVIDER_LABELS[p || "browser"] || p || "browser"; }
+function withTimeout(promise, ms, fallback) {
+  return Promise.race([promise, new Promise((resolve) => setTimeout(() => resolve(fallback), ms))]);
+}
 function isFavorite(provider, voice) { const k = voiceKey(provider, voice); return favs().some((f) => voiceKey(f.provider, f.voice) === k); }
 function hexToRgba(color, alpha) {
   let c = String(color || "").trim().replace(/^#/, "");
@@ -34,14 +37,14 @@ async function listVoices(provider) {
   }
   if (provider === "embedded") {
     try {
-      const r = await chrome.runtime.sendMessage({ type: "sc-embedded-voices", target: "background" });
+      const r = await withTimeout(chrome.runtime.sendMessage({ type: "sc-embedded-voices", target: "background" }), 6000, null);
       if (r?.ok && r.voices?.length) return r.voices.map((v) => ({ voice: v, label: v }));
     } catch {}
     return KOKORO_FALLBACK.map((v) => ({ voice: v, label: v }));
   }
   if (provider === "supertonic") {
     try {
-      const r = await chrome.runtime.sendMessage({ type: "sc-supertonic-voices", target: "background" });
+      const r = await withTimeout(chrome.runtime.sendMessage({ type: "sc-supertonic-voices", target: "background" }), 6000, null);
       if (r?.ok && r.voices?.length) return r.voices.map((v) => ({ voice: v, label: v }));
     } catch {}
     return SUPERTONIC_FALLBACK.map((v) => ({ voice: v, label: v }));

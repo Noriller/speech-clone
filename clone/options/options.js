@@ -36,6 +36,9 @@ function toggleProviderExtras() { fillSupertonicLangs(); const w=$("supertonicLa
 function toggleDebug() { const on=!!$("debugEnabled")?.checked; const c=$("debugContents"); if(c)c.hidden=!on; const p=$("debugOnPlayer"); if(p)p.disabled=!on; }
 
 async function persist(key, value) { await chrome.storage.local.set({ [key]: value }); }
+function withTimeout(promise, ms, fallback) {
+  return Promise.race([promise, new Promise((resolve) => setTimeout(() => resolve(fallback), ms))]);
+}
 
 function renderSiteRules(rules) {
   const box = $("siteRules");
@@ -156,11 +159,11 @@ const SUPERTONIC_FALLBACK = ["M1","M2","M3","M4","M5","F1","F2","F3","F4","F5"];
 async function voicesForProvider(provider) {
   if (provider === "browser") return (window.speechSynthesis?.getVoices() || []).map((v) => ({ voice: v.name, label: `${v.name} (${v.lang})` }));
   if (provider === "embedded") {
-    try { const r = await chrome.runtime.sendMessage({ type: "sc-embedded-voices", target: "background" }); if (r?.ok && r.voices?.length) return r.voices.map((v) => ({ voice: v, label: v })); } catch {}
+    try { const r = await withTimeout(chrome.runtime.sendMessage({ type: "sc-embedded-voices", target: "background" }), 6000, null); if (r?.ok && r.voices?.length) return r.voices.map((v) => ({ voice: v, label: v })); } catch {}
     return KOKORO_FALLBACK.map((v) => ({ voice: v, label: v }));
   }
   if (provider === "supertonic") {
-    try { const r = await chrome.runtime.sendMessage({ type: "sc-supertonic-voices", target: "background" }); if (r?.ok && r.voices?.length) return r.voices.map((v) => ({ voice: v, label: v })); } catch {}
+    try { const r = await withTimeout(chrome.runtime.sendMessage({ type: "sc-supertonic-voices", target: "background" }), 6000, null); if (r?.ok && r.voices?.length) return r.voices.map((v) => ({ voice: v, label: v })); } catch {}
     return SUPERTONIC_FALLBACK.map((v) => ({ voice: v, label: v }));
   }
   const s = await getSettings();
