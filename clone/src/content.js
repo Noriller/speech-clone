@@ -59,7 +59,6 @@
   let siteEnabled = true;
   let state = makeState();
   let wrappedRoot = null;      // element we mutated
-  let rootSnapshot = null;     // innerHTML snapshot for restore
   let words = [];              // [{el, text, block, sentence}]
   let sentences = [];          // [{wordStart, wordEnd, text, block, index}]
   let blocks = [];             // [{el, blockIndex}]
@@ -179,8 +178,10 @@
         return bodies[0];
       }
     }
-    const main = document.querySelector("article, main, [role='main']");
-    if (main && (main.innerText || "").trim().length > 200) return main;
+    // live apps keep old (hidden) views around; never pick a hidden main
+    const mains = [...document.querySelectorAll("article, main, [role='main']")]
+      .filter((el) => !isHidden(el) && (el.innerText || "").trim().length > 200);
+    if (mains.length) return mains[0];
     return document.body || document.documentElement;
   }
 
@@ -1101,6 +1102,7 @@
     claimSingleReading();
     resetSentencePipeline(source || "page");
     playing = true; paused = false; consecutiveFailures = 0;
+    startDomWatch();   // after stopReading(false), which stops any previous watch
     lastSynthesisError = null;
     consumedWords = new Set(); wordsConsumedSinceSpeedChange = 0; sentencesSinceSpeedChange = 0;
     engineStatusText = ""; renderEngineStatus();
@@ -1134,9 +1136,11 @@
 
   function stopReading(restore = true) {
     playing = false; paused = false;
+    stopDomWatch();
     if (rafId) cancelAnimationFrame(rafId); rafId = null;
     try { if (browserUtterance) { browserUtterance.onend = null; browserUtterance.onerror = null; } window.speechSynthesis.cancel(); } catch {}
-    if (audio) { try { audio.pause(); } catch {} }
+    browserUtterance = null;
+    if (audio) { try { audio.pause(); } catch {} try { audio.removeAttribute("src"); } catch {} }
     if (currentObjectUrl) { try { URL.revokeObjectURL(currentObjectUrl); } catch {} currentObjectUrl = null; }
     clearWordHighlights(); clearHover();
     currentSentence = -1; currentWord = -1; schedule = []; scheduleSentence = -1; lastScrolledWord = -1;
@@ -1204,7 +1208,6 @@
   // --------------------------------------------------------- DOM wrapping
   function prepare(root, raw, blockOrder) {
     wrappedRoot = root;
-    rootSnapshot = root.innerHTML;
     const { words: w, blocks: b } = wrapWords(raw, blockOrder);
     words = w; blocks = b;
     sentences = buildSentences(words);
@@ -1244,8 +1247,12 @@
     }
   }
   let wiredRoot = null;
+  let wiredAbort = null;
   function wireWordInteractions() {
     if (!wrappedRoot || wiredRoot === wrappedRoot) return;   // attach once per root
+    if (wiredAbort) { try { wiredAbort.abort(); } catch {} }  // and remove the previous set
+    wiredAbort = new AbortController();
+    const signal = wiredAbort.signal;
     wiredRoot = wrappedRoot;
     // CLICK any word -> jump + read from there
     wrappedRoot.addEventListener("click", (e) => {
@@ -1256,13 +1263,13 @@
       if (i < 0) return;
       e.preventDefault(); e.stopPropagation();
       jumpToWord(i);
-    }, true);   // capture: beat page handlers in apps like Gmail
+    }, { capture: true, signal });   // capture: beat page handlers in apps like Gmail
     // HOVER overlay + quick jump target
     wrappedRoot.addEventListener("mouseover", (e) => {
       if (!settings.hoverToListen) return;
       const i = wordIndexFromEvent(e.target);
       if (i !== hoveredWord) hoverWord(i);
-    });
+    }, { signal });
     wrappedRoot.addEventListener("mouseout", (e) => {
       if (!settings.hoverToListen) return;
       const i = wordIndexFromEvent(e.target);
@@ -1270,7 +1277,7 @@
       const rel = e.relatedTarget;
       const toI = rel ? wordIndexFromEvent(rel) : -1;
       if (toI !== hoveredWord) clearHover();
-    });
+    }, { signal });
   }
 
   function injectPlayButtons() {
@@ -1326,11 +1333,93 @@
   }
 
   function restoreDom() {
+    stopDomWatch();
+    clearHover();
+    try { wiredAbort?.abort(); } catch {}
+    wiredAbort = null;
     if (wrappedRoot) {
-      if (wrappedRoot.hasAttribute && wrappedRoot.hasAttribute("data-sc-temp")) { try { wrappedRoot.remove(); } catch {} }
-      else if (rootSnapshot != null) { try { wrappedRoot.innerHTML = rootSnapshot; } catch {} }
+      if (wrappedRoot.hasAttribute && wrappedRoot.hasAttribute("data-sc-temp")) {
+        try { wrappedRoot.remove(); } catch {}
+      } else {
+        // Unwrap in place instead of restoring an innerHTML snapshot: Gmail
+        // (and other live apps) keep mutating the subtree while we read, so a
+        // snapshot would revert their changes -- or, when the element is
+        // reused for another message, paste the old message over the new one.
+        try { for (const b of wrappedRoot.querySelectorAll(`.${NS}-play-btn`)) b.remove(); } catch {}
+        const parents = new Set();
+        for (const w of words) {
+          const el = w.el;
+          if (!el || !el.isConnected) continue;
+          const parent = el.parentNode;
+          if (!parent) continue;
+          try { parent.replaceChild(document.createTextNode(el.textContent || ""), el); parents.add(parent); } catch {}
+        }
+        for (const p of parents) { try { p.normalize(); } catch {} }
+        try { wrappedRoot.classList.remove(`${NS}-dyslexic`); } catch {}
+      }
     }
-    wrappedRoot = null; rootSnapshot = null; words = []; sentences = []; blocks = []; wiredRoot = null; clearHover();
+    wrappedRoot = null; words = []; sentences = []; blocks = []; wiredRoot = null;
+  }
+
+  // ---- live pages: notice when the reading root gets re-rendered -----------
+  let domObserver = null, rescanTimer = null, rescanning = false;
+  function startDomWatch() {
+    stopDomWatch();
+    if (!wrappedRoot || typeof MutationObserver === "undefined") return;
+    const expected = words.length;
+    domObserver = new MutationObserver(() => {
+      if (rescanTimer) return;
+      rescanTimer = setTimeout(() => {
+        rescanTimer = null;
+        if (!wrappedRoot) return;
+        const live = wrappedRoot.isConnected ? wrappedRoot.querySelectorAll(`.${NS}-word`).length : 0;
+        // root gone, hidden (Gmail keeps old message bodies in the DOM), or re-rendered
+        if (!wrappedRoot.isConnected || isHidden(wrappedRoot) || (expected > 0 && live < expected * 0.5)) {
+          rescanReading().catch((e) => console.warn("[SpeechClone] rescan failed", e));
+        }
+      }, 500);
+    });
+    try { domObserver.observe(document.body || document.documentElement, { childList: true, subtree: true }); } catch {}
+    // visibility toggles are attribute changes, not childList ones
+    try { domObserver.observe(wrappedRoot, { attributes: true, attributeFilter: ["style", "class", "hidden", "aria-hidden"] }); } catch {}
+  }
+  function stopDomWatch() {
+    if (domObserver) { try { domObserver.disconnect(); } catch {} domObserver = null; }
+    if (rescanTimer) { clearTimeout(rescanTimer); rescanTimer = null; }
+  }
+  // The page replaced the content we were reading: rebuild from the new DOM
+  // and continue at the closest sentence instead of highlighting detached nodes.
+  let rescanTimes = [];
+  async function rescanReading() {
+    if (rescanning || !playing || !wrappedRoot) return;
+    const now = Date.now();
+    rescanTimes = rescanTimes.filter((t) => now - t < 10000);
+    if (rescanTimes.length >= 5) { stopReading(true); return; }  // page keeps thrashing: bail out cleanly
+    rescanTimes.push(now);
+    rescanning = true;
+    try {
+      const wasPaused = paused;
+      const anchor = sentences[currentSentence]?.text || "";
+      stopReading(true);                 // cuts audio, clears the pipeline, unwraps what is left
+      if (settingsReady) await settingsReady;
+      const root = pickRoot();
+      const { raw, blockOrder } = buildWordList(root);
+      if (!raw.length) return;
+      prepare(root, raw, blockOrder);
+      startDomWatch();
+      let idx = -1;
+      if (anchor) {
+        idx = sentences.findIndex((s) => s.text === anchor);
+        if (idx < 0) idx = sentences.findIndex((s) => s.text.startsWith(anchor.slice(0, 40)));
+      }
+      if (idx < 0) idx = 0;   // different content: read the new page from the top
+      claimSingleReading();
+      resetSentencePipeline("rescan");
+      playing = true; paused = false; consecutiveFailures = 0;
+      if (engine === "browser") speakSentenceBrowser(idx);
+      else playSentence(idx).finally(() => { if (wasPaused && playing) pause(); });
+      broadcast();
+    } finally { rescanning = false; }
   }
 
   // ------------------------------------------------- prepare + start entry

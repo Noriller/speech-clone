@@ -43,6 +43,10 @@ toggles, speed control and embedded or self-hosted text-to-speech.
   **Copy diagnostic report** (API keys + passwords + secrets excluded; provider
   errors scrubbed); raw JSON; auto-refresh; content equivalent
   `window.SpeechClone.debug()` (**content-script** console, not page main world).
+- **Live pages (Gmail, SPAs):** stop/close unwraps word spans in place (no
+  `innerHTML` snapshot), word click/hover listeners are aborted on stop, and a
+  `MutationObserver` rescans when the message body is re-rendered or hidden
+  while reading, continuing at the same sentence text.
 - **Single reading tab / one player:** only one tab can read; starting in another
   tab stops + restores + removes panels in all others; panels are not created on
   idle tabs; `sc-panel-close`, **×**, `stop-reading`, `sc-panel-close` cleanup

@@ -45,6 +45,25 @@ It returns `siteEnabled`, `reading`, `provider`, `engine`, `showPlayButtons`,
 `scPlayerInjected`, `scActiveWord`, `scInSentence`, `source`, `a3sCount`,
 `iframeCount`, `isGmail`.
 
+## Pages that change while reading (modal open)
+
+Gmail re-renders message bodies while you read: opening another message,
+"show trimmed content", lazy images. SpeechClone handles that:
+
+- **Stop/close unwraps in place.** Word spans are replaced by their text
+  instead of restoring an `innerHTML` snapshot, so Gmail's own changes are
+  never reverted and its nodes/handlers stay alive. Word click/hover listeners
+  use an `AbortController` and are removed on stop, so repeated reads don't
+  stack duplicate handlers.
+- **Rescan.** While reading, a `MutationObserver` watches the page. If the
+  reading root is removed, becomes hidden (Gmail keeps old message bodies in
+  the DOM) or loses most of its word spans, reading is rebuilt from the new DOM
+  and continues at the same sentence text (or from the top when the content is
+  completely different). It gives up cleanly after 5 rescans in 10 seconds.
+- **Disposal.** Audio source, blob URL, speechSynthesis utterance, animation
+  frame, prefetch cache and the observer are released on stop. The player panel
+  stays open until you close it (that is deliberate).
+
 ## Verified vs. not
 
 - **Verified:** Gmail-shaped DOM (`[role=main]`, `.nH`, `.gs`, `.ii.gt`,
