@@ -36,3 +36,22 @@ jobs:
           files: dist/*.zip
           generate_release_notes: true
           fail_on_unmatched_files: false
+
+      # Runs only after the publish step succeeded (steps stop on failure).
+      # Keeps the zips on the newest releases and drops them from older ones.
+      - name: Prune zips from old releases
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP: "2"          # 2 = keep zips on the 2 newest releases; 1 = latest only
+        run: |
+          tags=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 200 \
+                   --json tagName --jq '.[].tagName' | tail -n +$((KEEP + 1)))
+          for tag in $tags; do
+            names=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" \
+                      --json assets --jq '.assets[].name' | grep -- '\.zip$' || true)
+            for name in $names; do
+              echo "deleting $tag / $name"
+              gh release delete-asset "$tag" "$name" --repo "$GITHUB_REPOSITORY" --yes
+            done
+          done

@@ -1,0 +1,32 @@
+name: Prune release zips
+
+# Keep the downloadable zips only on the newest releases. Older releases stay
+# (tag + notes) but lose their assets, which is where the storage goes.
+# Runs weekly and on demand.
+
+on:
+  schedule:
+    - cron: "0 6 * * 0"   # Sundays, UTC
+  workflow_dispatch:
+
+jobs:
+  prune:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Delete zip assets from all but the newest releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP: "2"          # 2 = keep zips on the 2 newest releases; 1 = latest only
+        run: |
+          tags=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 200 \
+                   --json tagName --jq '.[].tagName' | tail -n +$((KEEP + 1)))
+          for tag in $tags; do
+            names=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" \
+                      --json assets --jq '.assets[].name' | grep -- '\.zip$' || true)
+            for name in $names; do
+              echo "deleting $tag / $name"
+              gh release delete-asset "$tag" "$name" --repo "$GITHUB_REPOSITORY" --yes
+            done
+          done
