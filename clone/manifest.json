@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "SpeechClone \u2014 Text to Speech",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Read any page aloud with word-by-word highlighting, draggable player, per-site toggles, 0.25x\u20135x speed, auto speed-up, rewind/forward \u2014 with browser voices OR your own self-hosted TTS server.",
   "minimum_chrome_version": "109",
   "author": "SpeechClone",

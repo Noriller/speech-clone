@@ -8,6 +8,10 @@ embedded or self-hosted text-to-speech.
 
 - **Word + sentence highlighting** synced to audio timing, with two color
   profiles and click/hover-to-jump.
+- **Auto-scroll that follows the reading position** and lets go when you
+  scroll away: reading keeps going, the player shows a **⌖ Back to reading**
+  button, and the follow re-attaches on play/resume, next/prev sentence,
+  rewind/forward or a click on any word.
 - **Draggable player** with a compact minimized pill, play/pause, rewind,
   forward, sentence navigation and speed `0.25x–5x`.
 - **Read page, selection or block**; per-block play buttons; per-site enable
@@ -53,6 +57,7 @@ See `docs/WASM-EMBEDDED-VOICES.md` for embedded details and
 
 Reading happens locally. With embedded voices only model files are downloaded
 (from Hugging Face) and cached; page text never leaves the machine. The
+models-baked package ships those files, so it needs no network at all. The
 self-hosted provider sends text only to the server URL you configure.
 
 ## Docs
@@ -70,9 +75,14 @@ packaging script copies it and can optionally bake the models in:
 ```bash
 python3 scripts/package.py                       # -> dist/SpeechClone
 python3 scripts/package.py --zip                 # + zip archive
-python3 scripts/package.py --bake-models         # + Kokoro & Supertonic (offline-capable)
+python3 scripts/package.py --bake-models         # + Kokoro & Supertonic (fully offline)
 python3 scripts/package.py --bake-models kokoro  # only one provider
 ```
+
+The baked package is fully offline: it contains every file the runtime can
+request (all Kokoro voices, both ONNX dtypes it selects between, all Supertonic
+graphs and voice styles) and the runtime is patched to never fall back to the
+network.
 
 GitHub Actions:
 
@@ -84,8 +94,8 @@ GitHub Actions:
   publishes them as GitHub Release assets (`SpeechClone-<version>.zip` and
   `SpeechClone-<version>-models.zip`).
 
-The models-baked package is ~80 MB (Kokoro), ~360 MB (Supertonic) or ~440 MB
-(both); the plain extension is ~8 MB.
+The models-baked package is ~430 MB (Kokoro, q8 + fp32), ~400 MB
+(Supertonic) or ~830 MB (both); the plain extension is ~8 MB.
 
 
 ## License

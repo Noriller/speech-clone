@@ -41,6 +41,11 @@ document, using ONNX Runtime Web (WASM, with optional WebGPU).
 - Models are *data*: they are downloaded from Hugging Face at runtime and
   cached. They can also be shipped locally by pointing the model setting at an
   extension URL.
+- `scripts/package.py --bake-models` produces a fully offline build: it ships
+  every file the runtime can request (all Kokoro voices, both ONNX dtypes the
+  runtime selects between, all Supertonic graphs and voice styles) and patches
+  the runtime to never fall back to the network (`allowRemoteModels=false`,
+  local Supertonic `MODEL_BASE`).
 - COOP `same-origin` + COEP `credentialless` enable `crossOriginIsolated`,
   which allows multi-threaded WASM (`embeddedThreads`).
 - ORT initialization is one-shot: after a failed init, reload the extension or

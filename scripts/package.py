@@ -12,8 +12,10 @@ Usage:
   python3 scripts/package.py --bake-models supertonic --zip
 
 Notes:
-  * Baked Kokoro uses the q8 model (CPU/WASM default); add --kokoro-fp32 for
-    the fp32 model used by WebGPU (~330 MB extra).
+  * Baked packages are fully offline: every file the runtime can request is
+    bundled (all Kokoro voices + both ONNX dtypes it selects between, all
+    Supertonic graphs + voice styles), and the runtime is patched to never
+    fall back to the network. Kokoro alone is ~430 MB, Supertonic ~400 MB.
   * Model licenses still apply to baked copies: Kokoro-82M is Apache-2.0,
     Supertonic-3 is OpenRAIL-M (use restrictions), see README.
 """
@@ -81,6 +83,15 @@ def hf(repo, path):
     return f"{HF}/{repo}/resolve/main/{path}"
 
 
+def hf_tree(repo):
+    """Every file path in a Hugging Face repo (recursive), from the public API."""
+    url = f"{HF}/api/models/{repo}/tree/main?recursive=true"
+    req = urllib.request.Request(url, headers={"User-Agent": "SpeechClone-packager"})
+    with urllib.request.urlopen(req, timeout=120) as r:
+        entries = json.load(r)
+    return [e["path"] for e in entries if e.get("type") == "file"]
+
+
 def patch(path, old, new):
     path = Path(path)
     text = path.read_text()
@@ -98,24 +109,33 @@ def kokoro_voice_names(bundle_text):
     return names
 
 
-def bake_kokoro(out, fp32=False):
+# ONNX dtypes the runtime can select: q8 on CPU/WASM, fp32 on WebGPU. Other
+# quantizations in the repo are never requested (there is no dtype setting).
+KOKORO_ONNX = ("onnx/model_quantized.onnx", "onnx/model.onnx")
+
+
+def bake_kokoro(out):
     log("Baking Kokoro model…")
     bundle = out / "vendor" / "kokoro.bundle.js"
     voices = kokoro_voice_names(bundle.read_text())
     model_dir = out / "vendor" / "kokoro-model" / KOKORO_REPO
-    files = ["config.json", "tokenizer.json", "tokenizer_config.json", "generation_config.json"]
-    # q8 is the CPU/WASM model and must always be present for the CPU fallback;
-    # --kokoro-fp32 bakes the fp32 WebGPU model in addition.
-    files += ["onnx/model_quantized.onnx"]
-    if fp32:
-        files += ["onnx/model.onnx"]
-    for f in files:
-        download(hf(KOKORO_REPO, f), model_dir / f, optional=f == "generation_config.json")
-    for v in voices:
-        download(hf(KOKORO_REPO, f"voices/{v}.bin"), model_dir / "voices" / f"{v}.bin")
-    for lic in ("LICENSE", "LICENSE.md", "NOTICE"):
-        download(hf(KOKORO_REPO, lic), model_dir / lic, optional=True)
-    log(f"  {len(voices)} voices")
+    paths = hf_tree(KOKORO_REPO)
+    missing_onnx = [p for p in KOKORO_ONNX if p not in paths]
+    if missing_onnx:
+        raise SystemExit(f"missing from {KOKORO_REPO}: {missing_onnx}")
+    # Everything the runtime can request: root config/tokenizer JSON, every
+    # voice embedding and both ONNX dtypes (CPU/WASM q8 + WebGPU fp32).
+    wanted = [p for p in paths
+              if p in KOKORO_ONNX
+              or p.startswith("voices/")
+              or ("/" not in p and p.endswith(".json"))
+              or p.upper().startswith("LICENSE") or p == "NOTICE"]
+    for p in wanted:
+        download(hf(KOKORO_REPO, p), model_dir / p)
+    missing_voices = [v for v in voices if f"voices/{v}.bin" not in paths]
+    if missing_voices:
+        log(f"  warning: voices not in the model repo: {', '.join(missing_voices)}")
+    log(f"  {len([p for p in wanted if p.startswith('voices/')])} voice files, {len(wanted)} files total")
 
     # transformers.js: point at the baked model tree...
     patch(out / "offscreen" / "offscreen.js",
@@ -144,26 +164,20 @@ def bake_kokoro(out, fp32=False):
     patch(bundle,
           'if (t2) try {\n      await t2.put(A3, new Response(n2, { headers: r2.headers }));',
           'if (t2 && !String(A3).startsWith("chrome-extension:")) try {\n      await t2.put(A3, new Response(n2, { headers: r2.headers }));')
-    if not fp32:
-        # WebGPU uses the fp32 model, which this package does not contain. Trying
-        # it can hang the GPU process on some drivers and would try to download
-        # the model when offline, so every non-WASM preference stays on CPU.
-        patch(bundle,
-              'async function chooseDevice(pref = "auto") {\n  pref = (pref || "auto").toLowerCase();',
-              'async function chooseDevice(pref = "auto") {\n  pref = (pref || "auto").toLowerCase();\n'
-              '  if (pref !== "wasm") { console.warn("[SpeechClone] Kokoro baked without the fp32 model; using CPU (WASM). Bake with --kokoro-fp32 to enable WebGPU."); pref = "wasm"; }')
 
 
 def bake_supertonic(out):
     log("Baking Supertonic model…")
     model_dir = out / "vendor" / "supertonic-3"
-    files = ["onnx/tts.json", "onnx/unicode_indexer.json", "onnx/duration_predictor.onnx",
-             "onnx/text_encoder.onnx", "onnx/vector_estimator.onnx", "onnx/vocoder.onnx"]
-    files += [f"voice_styles/{v}.json" for v in ["M1", "M2", "M3", "M4", "M5", "F1", "F2", "F3", "F4", "F5"]]
-    for f in files:
-        download(hf(SUPERTONIC_REPO, f), model_dir / f)
-    for lic in ("LICENSE", "LICENSE.md", "LICENSE.txt"):
-        download(hf(SUPERTONIC_REPO, lic), model_dir / lic, optional=True)
+    paths = hf_tree(SUPERTONIC_REPO)
+    # Everything the runtime can request: the four ONNX graphs, tts.json, the
+    # unicode indexer and every voice style (plus config/licenses).
+    wanted = [p for p in paths
+              if p.startswith("onnx/") or p.startswith("voice_styles/")
+              or p == "config.json" or p.upper().startswith("LICENSE") or p == "NOTICE"]
+    for p in wanted:
+        download(hf(SUPERTONIC_REPO, p), model_dir / p)
+    log(f"  {len(wanted)} files")
     patch(out / "vendor" / "supertonic.bundle.js",
           'var MODEL_BASE = "https://huggingface.co/Supertone/supertonic-3/resolve/main";',
           'var MODEL_BASE = chrome.runtime.getURL("vendor/supertonic-3/");')
@@ -197,7 +211,6 @@ def main():
     ap.add_argument("--out", default=None, help="output directory (default dist/SpeechClone)")
     ap.add_argument("--bake-models", nargs="?", const="kokoro,supertonic", default=None, metavar="LIST",
                     help="comma list of models to bake: kokoro,supertonic (default both)")
-    ap.add_argument("--kokoro-fp32", action="store_true", help="bake fp32 Kokoro (WebGPU) instead of q8")
     ap.add_argument("--zip", action="store_true", help="also write a zip archive")
     args = ap.parse_args()
 
@@ -216,7 +229,7 @@ def main():
         if unknown:
             raise SystemExit(f"unknown model(s): {sorted(unknown)}")
         if "kokoro" in wanted:
-            bake_kokoro(out, args.kokoro_fp32); baked.append("kokoro")
+            bake_kokoro(out); baked.append("kokoro")
         if "supertonic" in wanted:
             bake_supertonic(out); baked.append("supertonic")
         write_model_notices(out, baked)

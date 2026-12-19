@@ -93,6 +93,11 @@ toggles, speed control and embedded or self-hosted text-to-speech.
   jump**; `mouseover`/`mouseout`; hover block `sc-play-btn`.
 - **Play buttons**: start reading from any block; big play/pause.
 - **Draggable side player** (shadow-DOM, persists position + collapsed state).
+- **Sticky auto-scroll**: follows the reading word, but scrolling away from it
+  detaches the follow (reading continues, `⌖ Back to reading` appears in the
+  player / minimized pill) instead of yanking the page back on every word.
+  Play/resume, next/prev sentence, rewind/forward and word clicks re-attach it;
+  scrolling back onto the reading position re-attaches it too.
 - Read **page**, **selection**, or from a **block**. Readability-lite extraction.
 - Dyslexic-friendly font, sentence/word highlight styling.
 
@@ -165,7 +170,7 @@ session-init **and** inference errors on WebGPU retry on CPU. Kokoro `dtype`
 - **Only *data* fetched once**: Kokoro ONNX model + voice embeddings from
   Hugging Face `onnx-community/Kokoro-82M-v1.0-ONNX`, `dtype` q8/fp32, cached
   in `CacheStorage`; then **works offline**. Or ship `vendor/kokoro-model/` +
-  `env.allowRemoteModels=false`. 
+  `env.allowRemoteModels=false` (what `scripts/package.py --bake-models` does).
 - Chrome needs permission **`offscreen`**. Highlighting uses my per-word
   estimator (Kokoro doesn't emit word timings) scaled to actual audio length.
 - Voices `af_heart, af_bella, af_sarah, af_sky, af_nicole, am_adam, am_michael,

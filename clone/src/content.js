@@ -80,6 +80,8 @@
   let activeWordEls = [];
   let sentenceWordEls = [];
   let lastScrolledWord = -1;
+  let followScroll = true;          // auto-scroll follows the reading position
+  let readingDistanceFloor = 0;     // closest viewport distance seen since the current word started
   let wordsConsumedSinceSpeedChange = 0;
   let sentencesSinceSpeedChange = 0;
   let consumedWords = new Set();
@@ -747,18 +749,78 @@
     if (!settings.highlight || !settings.highlightWord) { broadcast(); return; }
     const el = words[wordIndex] && words[wordIndex].el;
     if (el) { el.classList.add(`${NS}-active-word`); activeWordEls.push(el); }
-    if (settings.autoScroll && el && wordIndex !== lastScrolledWord) {
+    if (settings.autoScroll && followScroll && el && wordIndex !== lastScrolledWord) {
       lastScrolledWord = wordIndex;
+      readingDistanceFloor = Infinity;   // new reading position: reset the "moved away" baseline
       scrollWordIntoView(el);
     }
     broadcast();
   }
 
-  function scrollWordIntoView(el) {
+  // ---- scroll stickiness -------------------------------------------------
+  // Auto-scroll follows the reading word, but scrolling away from it detaches
+  // the follow (reading keeps going; the player shows a "Back to reading"
+  // button) instead of dragging the user back on every word. Transport actions
+  // (play/resume, next/prev, rewind/forward, jump) re-attach it.
+  function isScratchRoot() {
+    return !!(wrappedRoot && wrappedRoot.hasAttribute && wrappedRoot.hasAttribute("data-sc-temp"));
+  }
+  function readingAnchorEl() {
+    const wordEl = currentWord >= 0 ? words[currentWord]?.el : null;
+    if (wordEl && wordEl.isConnected) return wordEl;
+    const sentence = sentences[currentSentence];
+    const startEl = sentence ? words[sentence.wordStart]?.el : null;
+    return startEl && startEl.isConnected ? startEl : null;
+  }
+  function viewportMetrics() {
+    return {
+      vh: window.innerHeight || document.documentElement.clientHeight || 0,
+      vw: window.innerWidth || document.documentElement.clientWidth || 0,
+    };
+  }
+  // Distance in px from the element to the viewport (0 = at least partly visible).
+  function viewportDistance(el) {
+    const r = el.getBoundingClientRect();
+    const { vh, vw } = viewportMetrics();
+    const dy = r.bottom < 0 ? -r.bottom : (r.top > vh ? r.top - vh : 0);
+    const dx = r.right < 0 ? -r.right : (r.left > vw ? r.left - vw : 0);
+    return dx + dy;
+  }
+  function fullyInViewport(el) {
+    const r = el.getBoundingClientRect();
+    const { vh, vw } = viewportMetrics();
+    return r.top >= 0 && r.bottom <= vh && r.left >= 0 && r.right <= vw;
+  }
+  function setFollowScroll(on, { scroll = false, force = false, el = null } = {}) {
+    followScroll = !!on;
+    readingDistanceFloor = Infinity;
+    lastScrolledWord = -1;
+    if (followScroll && scroll) scrollWordIntoView(el || readingAnchorEl(), force);
+    try { renderPanel(); } catch {}
+  }
+  // On any scroll while reading: detach once the viewport has clearly moved
+  // away from the reading word; re-attach when the user scrolls back onto it.
+  function evaluateFollowScroll() {
+    if (!playing || !settings.autoScroll || isScratchRoot()) return;
+    const el = readingAnchorEl();
+    if (!el) return;
+    if (!followScroll) {
+      if (fullyInViewport(el)) setFollowScroll(true);
+      return;
+    }
+    const d = viewportDistance(el);
+    if (d <= readingDistanceFloor) { readingDistanceFloor = d; return; }
+    if (d - readingDistanceFloor > Math.max(64, viewportMetrics().vh * 0.1)) setFollowScroll(false);
+  }
+  function scrollWordIntoView(el, force = false) {
+    if (!el || !followScroll || !settings.autoScroll || isScratchRoot()) return;
     try {
       const r = el.getBoundingClientRect();
-      const vh = window.innerHeight || document.documentElement.clientHeight;
-      if (r.top < 80 || r.bottom > vh - 80) el.scrollIntoView({ block: "center", behavior: "smooth" });
+      const { vh } = viewportMetrics();
+      const d = viewportDistance(el);
+      if (d <= readingDistanceFloor) readingDistanceFloor = d;
+      if (!force && r.top >= 80 && r.bottom <= vh - 80) return;
+      el.scrollIntoView({ block: "center", behavior: "smooth" });
     } catch {}
   }
 
@@ -1107,6 +1169,7 @@
     consumedWords = new Set(); wordsConsumedSinceSpeedChange = 0; sentencesSinceSpeedChange = 0;
     engineStatusText = ""; renderEngineStatus();
     state.source = source;
+    setFollowScroll(true);   // a fresh reading starts from the top of the follow state
     if (engine === "browser") {
       // find first sentence at/after blockIndex
       const startIdx = sentences.findIndex((s) => s.blockIndex >= blockIndex);
@@ -1131,6 +1194,7 @@
     paused = false;
     if (engine === "browser") { try { window.speechSynthesis.resume(); } catch {} }
     else if (audio) { audio.play().catch(() => {}); }
+    setFollowScroll(true, { scroll: true });   // back from pause: re-attach + return to the reading position
     renderMiniPipeline(); broadcast();
   }
 
@@ -1150,6 +1214,7 @@
     engineStatusText = ""; renderEngineStatus();
     releaseSingleReading();
     if (restore) restoreDom();
+    setFollowScroll(true);
     renderMiniPipeline(); broadcast();
   }
 
@@ -1160,23 +1225,27 @@
   function rewind() {
     const n = settings.rewindSeconds ?? 10;
     if (engine === "browser") { // can't seek speechSynthesis; restart sentence
-      if (currentSentence >= 0) speakSentenceBrowser(currentSentence); return;
+      if (currentSentence >= 0) { speakSentenceBrowser(currentSentence); setFollowScroll(true, { scroll: true }); } return;
     }
     if (audio) audio.currentTime = clamp(audio.currentTime - n, 0, audio.duration || 0);
+    setFollowScroll(true, { scroll: true });
   }
   function forward() {
     const n = settings.forwardSeconds ?? 10;
-    if (engine === "browser") { if (currentSentence >= 0) speakSentenceBrowser(currentSentence + 1); return; }
+    if (engine === "browser") { if (currentSentence >= 0) { speakSentenceBrowser(currentSentence + 1); setFollowScroll(true, { scroll: true }); } return; }
     if (audio) {
       const dur = audio.duration || 0;
-      if (audio.currentTime + n >= dur - 0.05) { advance(); return; }
+      if (audio.currentTime + n >= dur - 0.05) { setFollowScroll(true, { scroll: true }); advance(); return; }
       audio.currentTime = clamp(audio.currentTime + n, 0, dur);
     }
+    setFollowScroll(true, { scroll: true });
   }
   function prevSentence() { if (currentSentence > 0) jump(currentSentence - 1); else jump(0); }
   function nextSentence() { if (currentSentence + 1 < sentences.length) jump(currentSentence + 1); }
   function jump(idx) {
     idx = clamp(idx, 0, Math.max(0, sentences.length - 1));
+    const sentence = sentences[idx];
+    setFollowScroll(true, { scroll: true, force: true, el: sentence ? words[sentence.wordStart]?.el : null });
     if (engine === "browser") speakSentenceBrowser(idx); else playSentence(idx);
   }
 
@@ -1192,6 +1261,7 @@
     const w = words[wordIndex]; if (!w) return;
     const sIdx = clamp(w.sentence ?? 0, 0, Math.max(0, sentences.length - 1));
     const sentence = sentences[sIdx]; if (!sentence) return;
+    setFollowScroll(true, { scroll: true, force: true, el: w.el });     // clicking a word re-attaches the scroll
 
     if (engine === "browser") { jump(sIdx); return; }   // sentence-level seek only
 
@@ -1475,6 +1545,7 @@
       <div id="panel" class="panel ${settings.panelCollapsed ? "collapsed" : ""}">
         <div id="header" class="header" title="Drag to move">
           <button id="miniPlay" class="icon mini-play" title="Play/Pause">▶</button>
+          <button id="miniFollow" class="icon follow-icon" title="Back to reading" hidden>⌖</button>
           <span class="title">SpeechClone</span>
           <span class="spacer"></span>
           <button id="collapse" class="icon" title="Minimize">–</button>
@@ -1487,6 +1558,7 @@
           <div class="status pipeline-list" id="renderingList">Rendering: —</div>
           <div class="status pipeline-list" id="queueList">Queued to render: —</div>
           <div id="pipeline" class="mini-pipeline" aria-label="Sentence buffering/complete pipeline" title="Pending · queued · rendering · ready · playing · complete · failed · discarded. Hover sentences for details."></div>
+          <button id="follow" class="follow-btn" title="Scroll back to what is being read" hidden>⌖ Back to reading</button>
           <div class="row controls">
             <button id="prev" class="icon" title="Previous sentence">⏮</button>
             <button id="rewind" class="icon" title="Rewind">⏪</button>
@@ -1541,6 +1613,8 @@
     $("forward").addEventListener("click", forward);
     $("play").addEventListener("click", togglePlay);
     $("stop").addEventListener("click", () => stopReading(true));
+    $("follow").addEventListener("click", () => setFollowScroll(true, { scroll: true, force: true }));
+    $("miniFollow").addEventListener("click", () => setFollowScroll(true, { scroll: true, force: true }));
     $("speed").addEventListener("input", (e) => { setSpeed(parseFloat(e.target.value)); });
 
     renderMiniPipeline();
@@ -1683,6 +1757,8 @@
     if (speed && document.activeElement !== speed && !speed.matches(":active")) { const v=String(settings.speed); if (speed.value !== v) speed.value=v; }
     const speedVal = $("speedVal");
     if (speedVal) scSetText(speedVal, `${settings.speed.toFixed(2)}x`);
+    const showFollow = !!playing && !!settings.autoScroll && !followScroll;
+    for (const id of ["follow", "miniFollow"]) { const b = $(id); if (b) b.hidden = !showFollow; }
     renderEngineStatus();
   }
 
@@ -1696,6 +1772,7 @@
     .panel.collapsed .header { padding:5px 7px; gap:5px; }
     .panel.collapsed .header .title { display:none; }
     .panel:not(.collapsed) .mini-play { display:none; }
+    .panel:not(.collapsed) .follow-icon { display:none; }
     .mini-play { background:#2f6fed; width:30px; height:30px; font-size:13px; }
     .mini-play:hover { background:#3b7bff; }
     /* minimized pill: no text; the border fills with engine progress */
@@ -1737,6 +1814,10 @@
     .pipe.failed { background:#450a0a; color:#fca5a5; border-color:#ef4444; }
     .pipe.pruned { opacity:.45; }
     .speed input { flex:1; }
+    .follow-btn { background:#2f6fed; color:#fff; border:none; border-radius:6px; padding:5px 8px; font:600 12px system-ui,sans-serif; cursor:pointer; }
+    .follow-btn:hover { background:#3b7bff; }
+    .follow-icon { background:#f1c40f; color:#1a1a1a; }
+    .follow-icon:hover { background:#f5d33c; }
     label { display:flex; align-items:center; gap:6px; }
     select { flex:1; max-width:150px; background:#2a2a31; color:#fff; border:1px solid #3a3a42; border-radius:6px; padding:3px; font-size:12px; }
   `;
@@ -1826,6 +1907,13 @@
     await settingsReady;
     resolveEngine();
     applyStyleVars();
+    // Scroll anywhere while reading (window, an inner scroller, or a scrollbar
+    // drag) feeds the stickiness check; capturing catches non-bubbling scrolls.
+    document.addEventListener("scroll", (e) => {
+      if (panelHost && e.target && (e.target === panelHost || panelHost.contains?.(e.target))) return;
+      evaluateFollowScroll();
+    }, { passive: true, capture: true });
+    window.addEventListener("resize", () => evaluateFollowScroll(), { passive: true });
     // Do not create a hidden draggable panel on every tab. Only reading tabs
     // call ensurePanel(); remove stale panels from previous injection/reload.
     try { document.querySelectorAll(`.${NS}-player`).forEach((el) => el.remove()); } catch {}
